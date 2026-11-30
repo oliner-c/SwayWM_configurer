@@ -1,4 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Code2,
+  GitBranch,
+  Layers,
+  Monitor,
+  MoreHorizontal,
+  PackageCheck,
+  Sliders,
+  X,
+} from 'lucide-react';
 import { TopBar, WorkspaceTab } from './components/TopBar';
 import { BuilderSection, SidebarNav } from './components/SidebarNav';
 import { VisualConfigurator } from './components/VisualConfigurator';
@@ -11,7 +21,7 @@ import { EcosystemPanel } from './components/EcosystemPanel';
 import {
   analyzeInstalledPackages,
   applyPackagesToSwayModel,
-  getConfigurableAppsFromAnalysis,
+  getAllConfigurableApps,
   PackageAnalysisResult,
   parsePackageList,
 } from './packages/packageAnalyzer';
@@ -106,6 +116,8 @@ export default function App() {
   const [activeCodeFile, setActiveCodeFile] = useState<ConfigFileId>('sway/config');
   const [builderSplitCode, setBuilderSplitCode] = useState<boolean>(true);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
+  const [mobileShowPreview, setMobileShowPreview] = useState<boolean>(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState<boolean>(false);
 
   const [packageListRaw, setPackageListRaw] = useState<string>(() => {
     try {
@@ -180,18 +192,10 @@ export default function App() {
     () => analyzeInstalledPackages(parsePackageList(packageListRaw)),
     [packageListRaw]
   );
-  const detectedAppSections = useMemo(
-    () => getConfigurableAppsFromAnalysis(packageAnalysis),
+  const configurableAppSections = useMemo(
+    () => getAllConfigurableApps(packageAnalysis),
     [packageAnalysis]
   );
-  useEffect(() => {
-    if (
-      activeSection.startsWith('app-') &&
-      !detectedAppSections.some((sec) => sec.id === activeSection)
-    ) {
-      setActiveSection('appearance');
-    }
-  }, [activeSection, detectedAppSections]);
   const systemPalette = useMemo(
     () => deriveSystemPalette(swayModel, waybarModel, ecosystem.colorMode),
     [swayModel, waybarModel, ecosystem.colorMode]
@@ -340,7 +344,11 @@ export default function App() {
     const parsedNext = parseSwayConfig(swayConfig);
     setEcosystem((prev) => ({
       ...prev,
-      terminalApp: parsedNext.variables.term.includes('foot') ? 'foot' : 'alacritty',
+      terminalApp: parsedNext.variables.term.includes('foot')
+        ? 'foot'
+        : parsedNext.variables.term.includes('kitty')
+        ? 'kitty'
+        : 'alacritty',
       launcherApp: parsedNext.variables.menu.includes('fuzzel') ? 'fuzzel' : 'wofi',
       uiCornerRadius: Math.min(20, Math.max(4, nextWaybar.style.borderRadius)),
       colorMode: tpl.id === 'sage-light' ? 'light' : tpl.id === 'sage-dark' ? 'dark' : 'auto',
@@ -354,8 +362,14 @@ export default function App() {
     setFiles((prev) => ({ ...prev, 'sway/config': serializeSwayConfig(nextModel) }));
     setEcosystem((prev) => ({
       ...prev,
-      terminalApp: analysis.recommendedTerm === 'foot' ? 'foot' : 'alacritty',
+      terminalApp:
+        analysis.recommendedTerm === 'foot'
+          ? 'foot'
+          : analysis.recommendedTerm === 'kitty'
+          ? 'kitty'
+          : 'alacritty',
       launcherApp: analysis.recommendedMenu.includes('fuzzel') ? 'fuzzel' : 'wofi',
+      notifyApp: analysis.detected.notifications.includes('swaync') ? 'swaync' : prev.notifyApp,
     }));
   };
 
@@ -382,71 +396,78 @@ export default function App() {
     setFiles(result.files);
   };
 
+  const handleSelectWorkspaceTab = (tab: WorkspaceTab) => {
+    setActiveTab(tab);
+    setMobileShowPreview(false);
+    setMobileMoreOpen(false);
+  };
+
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#0B0F17] text-slate-100 overflow-x-hidden lg:overflow-hidden">
       <TopBar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={handleSelectWorkspaceTab}
         onOpenExport={() => setExportOpen(true)}
         lang={lang}
         onChangeLang={setLang}
       />
 
-      {/* Mobile Secondary Nav */}
-      <div className="flex md:hidden border-b border-slate-800/80 bg-[#0E131E] px-3 py-2 gap-1.5 overflow-x-auto">
-        {(
-          [
-            { id: 'builder', label: tr(lang, 'Конструктор', 'Builder') },
-            { id: 'code', label: tr(lang, 'Код', 'Code') },
-            { id: 'ecosystem', label: tr(lang, 'Пакеты', 'Packages') },
-            { id: 'git', label: 'Git' },
-            { id: 'templates', label: tr(lang, 'Шаблоны', 'Templates') },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setActiveTab(t.id)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
-              activeTab === t.id
-                ? 'bg-sky-400 text-slate-950 font-semibold'
-                : 'text-slate-300 bg-slate-900'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      {/* Tablet (< lg & >= md) Workspace/Preview Switcher */}
+      <div className="hidden md:flex lg:hidden items-center justify-between px-4 py-2 border-b border-slate-800/80 bg-[#0E131E] shrink-0">
+        <span className="text-xs text-slate-400">
+          {mobileShowPreview
+            ? tr(lang, 'Предпросмотр рабочего стола', 'Live Desktop Preview')
+            : tr(lang, 'Рабочая область', 'Workspace')}
+        </span>
+        <button
+          type="button"
+          onClick={() => setMobileShowPreview((v) => !v)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-700 bg-[#090D14] text-sky-300"
+        >
+          <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>
+            {mobileShowPreview
+              ? tr(lang, 'Вернуться к настройкам', 'Back to Editor')
+              : tr(lang, 'Открыть предпросмотр', 'Open Live Preview')}
+          </span>
+        </button>
       </div>
 
       {/* Main 3-Pane Studio Workspace */}
-      <main className="flex-1 flex flex-col lg:flex-row min-h-0">
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 pb-16 md:pb-0">
         <SidebarNav
           activeTab={activeTab}
           activeSection={activeSection}
           onSelectSection={(sec) => {
             setActiveSection(sec);
+            setMobileShowPreview(false);
             if (sec === 'panel') {
               setActiveCodeFile('waybar/config.jsonc');
             } else {
               setActiveCodeFile('sway/config');
             }
           }}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectWorkspaceTab}
           currentBranch={repo.currentBranch}
           isDirty={workingDiff.isDirty}
           totalAdded={workingDiff.totalAdded}
           totalRemoved={workingDiff.totalRemoved}
           diagnosticErrors={totalErrorCount}
           analyzedPackageCount={packageAnalysis.totalPackages}
-          detectedSections={detectedAppSections}
+          detectedSections={configurableAppSections}
+          hideOnMobile={activeTab !== 'builder' || mobileShowPreview}
           lang={lang}
         />
 
         {/* Center Workspace Pane */}
-        <div className="flex-1 min-w-0 min-h-0 border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-[#0E131E] flex flex-col">
+        <div
+          className={`${
+            mobileShowPreview ? 'hidden lg:flex' : 'flex'
+          } flex-1 min-w-0 min-h-0 border-b lg:border-b-0 lg:border-r border-slate-800/80 bg-[#0E131E] flex-col`}
+        >
           {activeTab === 'builder' && (
             <>
-              <div className="px-4 py-2 border-b border-slate-800/80 bg-[#0B0F17] flex items-center justify-between gap-2 shrink-0">
+              <div className="hidden md:flex px-4 py-2 border-b border-slate-800/80 bg-[#0B0F17] items-center justify-between gap-2 shrink-0">
                 <span className="text-xs text-slate-400">
                   {tr(
                     lang,
@@ -465,7 +486,13 @@ export default function App() {
                 </button>
               </div>
               <div className="flex-1 min-h-0 flex flex-col">
-                <div className={builderSplitCode ? 'h-[54%] min-h-[260px] border-b border-slate-800/80' : 'flex-1 min-h-0'}>
+                <div
+                  className={
+                    builderSplitCode
+                      ? 'flex-1 md:flex-none md:h-[54%] min-h-[260px] md:border-b md:border-slate-800/80'
+                      : 'flex-1 min-h-0'
+                  }
+                >
                   <VisualConfigurator
                     section={activeSection}
                     sway={swayModel}
@@ -481,7 +508,7 @@ export default function App() {
                   />
                 </div>
                 {builderSplitCode && (
-                  <div className="h-[46%] min-h-[240px]">
+                  <div className="hidden md:block h-[46%] min-h-[240px]">
                     <CodeEditorPane
                       activeFile={activeCodeFile}
                       onSelectFile={setActiveCodeFile}
@@ -543,7 +570,7 @@ export default function App() {
               onApplyTemplate={handleApplyTemplate}
               onImportSwayConfig={(raw) => {
                 setFiles((prev) => ({ ...prev, 'sway/config': raw }));
-                setActiveTab('builder');
+                handleSelectWorkspaceTab('builder');
               }}
               currentSwayConfig={files['sway/config']}
               lang={lang}
@@ -552,7 +579,11 @@ export default function App() {
         </div>
 
         {/* Right Real-Time Live Preview Pane */}
-        <div className="w-full lg:w-[480px] xl:w-[540px] shrink-0 min-h-[420px] lg:min-h-0">
+        <div
+          className={`${
+            mobileShowPreview ? 'flex' : 'hidden lg:flex'
+          } w-full lg:w-[480px] xl:w-[540px] shrink-0 min-h-[420px] lg:min-h-0 flex-col`}
+        >
           <LivePreview
             sway={swayModel}
             waybar={waybarModel}
@@ -563,6 +594,174 @@ export default function App() {
           />
         </div>
       </main>
+
+      {/* Smartphone Fixed Bottom Thumb Navigation (< md) */}
+      <nav
+        aria-label={tr(lang, 'Мобильная навигация', 'Mobile navigation')}
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-14 pb-safe bg-[#0B0F17]/95 backdrop-blur-md border-t border-slate-800/90 grid grid-cols-5 items-center"
+      >
+        <button
+          type="button"
+          onClick={() => handleSelectWorkspaceTab('builder')}
+          className={`flex flex-col items-center justify-center gap-0.5 h-full transition-colors ${
+            !mobileShowPreview && activeTab === 'builder'
+              ? 'text-sky-400'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Sliders className="w-[18px] h-[18px]" aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight">
+            {tr(lang, 'Сборка', 'Builder')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSelectWorkspaceTab('code')}
+          className={`flex flex-col items-center justify-center gap-0.5 h-full transition-colors ${
+            !mobileShowPreview && activeTab === 'code'
+              ? 'text-sky-400'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Code2 className="w-[18px] h-[18px]" aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight">
+            {tr(lang, 'Код', 'Code')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMobileShowPreview(true);
+            setMobileMoreOpen(false);
+          }}
+          className={`flex flex-col items-center justify-center gap-0.5 h-full transition-colors ${
+            mobileShowPreview ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <Monitor className="w-[18px] h-[18px]" aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight">
+            {tr(lang, 'Превью', 'Preview')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleSelectWorkspaceTab('ecosystem')}
+          className={`flex flex-col items-center justify-center gap-0.5 h-full transition-colors ${
+            !mobileShowPreview && activeTab === 'ecosystem'
+              ? 'text-sky-400'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <PackageCheck className="w-[18px] h-[18px]" aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight">
+            {tr(lang, 'Пакеты', 'Packages')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen(true)}
+          aria-expanded={mobileMoreOpen}
+          className={`flex flex-col items-center justify-center gap-0.5 h-full transition-colors ${
+            mobileMoreOpen || (!mobileShowPreview && (activeTab === 'git' || activeTab === 'templates'))
+              ? 'text-sky-400'
+              : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          <MoreHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
+          <span className="text-[10px] font-medium tracking-tight">
+            {tr(lang, 'Ещё', 'More')}
+          </span>
+        </button>
+      </nav>
+
+      {/* Smartphone "More" Action Sheet (Git & Templates + Status) */}
+      {mobileMoreOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr(lang, 'Дополнительные разделы', 'Additional views')}
+          className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/65 backdrop-blur-sm"
+          onClick={() => setMobileMoreOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0E131E] border-t border-slate-800 rounded-t-3xl p-4 pb-6 space-y-3 pb-safe"
+          >
+            <div className="w-10 h-1.5 bg-slate-700 rounded-full mx-auto" />
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-100">
+                {tr(lang, 'Версии, шаблоны и состояние', 'Versions, Templates & Status')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMobileMoreOpen(false)}
+                aria-label={tr(lang, 'Закрыть меню', 'Close menu')}
+                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-100"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectWorkspaceTab('git')}
+                className={`flex items-center justify-between px-4 min-h-[48px] rounded-xl border text-sm font-medium transition-colors ${
+                  activeTab === 'git' && !mobileShowPreview
+                    ? 'bg-sky-500/15 border-sky-400/60 text-sky-300'
+                    : 'bg-[#090D14] border-slate-800 text-slate-200'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <GitBranch className="w-4 h-4 text-sky-400" aria-hidden="true" />
+                  <span>{tr(lang, 'Git-история и ветки', 'Git History & Branches')}</span>
+                </span>
+                <span className="font-mono text-xs text-slate-400 tabular-nums">
+                  {workingDiff.isDirty
+                    ? `+${workingDiff.totalAdded}/-${workingDiff.totalRemoved}`
+                    : repo.currentBranch}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectWorkspaceTab('templates')}
+                className={`flex items-center justify-between px-4 min-h-[48px] rounded-xl border text-sm font-medium transition-colors ${
+                  activeTab === 'templates' && !mobileShowPreview
+                    ? 'bg-sky-500/15 border-sky-400/60 text-sky-300'
+                    : 'bg-[#090D14] border-slate-800 text-slate-200'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Layers className="w-4 h-4 text-sky-400" aria-hidden="true" />
+                  <span>{tr(lang, 'Готовые шаблоны и импорт', 'Templates & Import')}</span>
+                </span>
+                <span className="text-xs text-slate-400">Nordic · Sage</span>
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+              <span>
+                {tr(lang, 'Ветка:', 'Branch:')}{' '}
+                <strong className="font-mono text-slate-200">{repo.currentBranch}</strong>
+              </span>
+              <span
+                className={`font-mono tabular-nums ${
+                  totalErrorCount > 0 ? 'text-rose-400' : 'text-emerald-400'
+                }`}
+              >
+                {totalErrorCount === 0
+                  ? tr(lang, '0 ошибок синтаксиса', '0 syntax errors')
+                  : tr(lang, `${totalErrorCount} ошибок`, `${totalErrorCount} errors`)}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ExportModal
         open={exportOpen}

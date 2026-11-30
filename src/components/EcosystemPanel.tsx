@@ -128,7 +128,7 @@ export const EcosystemPanel: React.FC<EcosystemPanelProps> = ({
   return (
     <div className="flex flex-col h-full bg-[#0E131E]">
       {/* Header + Sub-tabs */}
-      <div className="px-5 pt-4 pb-3 border-b border-slate-800/80 space-y-3 shrink-0">
+      <div className="px-3.5 sm:px-5 pt-3.5 sm:pt-4 pb-3 border-b border-slate-800/80 space-y-3 shrink-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -716,15 +716,20 @@ export const EcosystemPanel: React.FC<EcosystemPanelProps> = ({
                     options={[
                       { value: 'alacritty', label: 'alacritty.toml' },
                       { value: 'foot', label: 'foot.ini' },
+                      { value: 'kitty', label: 'kitty.conf' },
                     ]}
                     onCommit={(raw) =>
                       onUpdateEcosystem((prev) => ({
                         ...prev,
-                        terminalApp: (raw.trim() || 'alacritty') as 'alacritty' | 'foot',
+                        terminalApp: (raw.trim() || 'alacritty') as 'alacritty' | 'foot' | 'kitty',
                       }))
                     }
                     onAutoDetect={() =>
-                      analysis.detected.terminals.includes('foot') ? 'foot' : 'alacritty'
+                      analysis.detected.terminals.includes('foot')
+                        ? 'foot'
+                        : analysis.detected.terminals.includes('kitty')
+                        ? 'kitty'
+                        : 'alacritty'
                     }
                     className={inputClass}
                   />
@@ -939,51 +944,83 @@ export const EcosystemPanel: React.FC<EcosystemPanelProps> = ({
 
                 <div>
                   <label htmlFor="eco-icon-theme" className={labelClass}>
-                    {tr(lang, 'Тема иконок и курсора', 'Icon & Cursor Themes')}
+                    {tr(lang, 'Тема иконок (icon-theme)', 'Icon Theme (icon-theme)')}
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <SmartInput
-                      id="eco-icon-theme"
-                      type="text"
-                      compact
-                      lang={lang}
-                      ariaLabel={tr(lang, 'Тема иконок GTK', 'GTK icon theme')}
-                      value={ecosystem.iconTheme}
-                      placeholder={tr(lang, 'Иконки: Adwaita', 'Icons: Adwaita')}
-                      options={[
-                        'Papirus-Dark',
-                        'Papirus',
-                        'Adwaita',
-                        'Nordzy-dark',
-                        'Tela-dark',
-                      ]}
-                      onCommit={(raw) =>
-                        onUpdateEcosystem((prev) => ({ ...prev, iconTheme: raw }))
-                      }
-                      onAutoDetect={() => detectIconTheme(palette, analysis)}
-                      className={inputClass}
-                    />
-                    <SmartInput
-                      type="text"
-                      compact
-                      lang={lang}
-                      ariaLabel={tr(lang, 'Тема курсора GTK', 'GTK cursor theme')}
-                      value={ecosystem.cursorTheme}
-                      placeholder={tr(lang, 'Курсор: Adwaita', 'Cursor: Adwaita')}
-                      options={[
-                        'Bibata-Modern-Classic',
-                        'Bibata-Modern-Ice',
-                        'Adwaita',
-                        'breeze_cursors',
-                        'Nordzy-cursors',
-                      ]}
-                      onCommit={(raw) =>
-                        onUpdateEcosystem((prev) => ({ ...prev, cursorTheme: raw }))
-                      }
-                      onAutoDetect={() => detectCursorTheme(analysis)}
-                      className={inputClass}
-                    />
-                  </div>
+                  <SmartInput
+                    id="eco-icon-theme"
+                    type="text"
+                    compact
+                    lang={lang}
+                    ariaLabel={tr(lang, 'Тема иконок GTK', 'GTK icon theme')}
+                    value={ecosystem.iconTheme}
+                    placeholder={tr(lang, 'Иконки: Adwaita', 'Icons: Adwaita')}
+                    options={[
+                      'Papirus-Dark',
+                      'Papirus',
+                      'Adwaita',
+                      'Nordzy-dark',
+                      'Tela-dark',
+                    ]}
+                    onCommit={(raw) =>
+                      onUpdateEcosystem((prev) => ({ ...prev, iconTheme: raw }))
+                    }
+                    onAutoDetect={() => detectIconTheme(palette, analysis)}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="eco-cursor-theme" className={labelClass}>
+                    {tr(lang, 'Тема курсора (cursor-theme)', 'Cursor Theme (cursor-theme)')}
+                  </label>
+                  <SmartInput
+                    id="eco-cursor-theme"
+                    type="text"
+                    compact
+                    lang={lang}
+                    ariaLabel={tr(lang, 'Тема курсора GTK', 'GTK cursor theme')}
+                    value={ecosystem.cursorTheme}
+                    placeholder={tr(lang, 'Курсор: Adwaita', 'Cursor: Adwaita')}
+                    options={[
+                      'Bibata-Modern-Classic',
+                      'Bibata-Modern-Ice',
+                      'Adwaita',
+                      'breeze_cursors',
+                      'Nordzy-cursors',
+                    ]}
+                    onCommit={(raw) =>
+                      onUpdateEcosystem((prev) => ({ ...prev, cursorTheme: raw }))
+                    }
+                    onAutoDetect={() => detectCursorTheme(analysis)}
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="eco-notify-app" className={labelClass}>
+                    {tr(lang, 'Демон уведомлений', 'Notification Daemon')}
+                  </label>
+                  <SmartInput
+                    id="eco-notify-app"
+                    type="text"
+                    compact
+                    lang={lang}
+                    value={ecosystem.notifyApp}
+                    placeholder="mako"
+                    options={[
+                      { value: 'mako', label: 'mako/config' },
+                      { value: 'swaync', label: 'swaync/style.css + config.json' },
+                    ]}
+                    onCommit={(raw) =>
+                      onUpdateEcosystem((prev) => ({
+                        ...prev,
+                        notifyApp: (raw.trim() || 'mako') as 'mako' | 'swaync',
+                      }))
+                    }
+                    onAutoDetect={() =>
+                      analysis.detected.notifications.includes('swaync') ? 'swaync' : 'mako'
+                    }
+                    className={inputClass}
+                  />
                 </div>
               </div>
 
@@ -1001,6 +1038,48 @@ export const EcosystemPanel: React.FC<EcosystemPanelProps> = ({
                     className="accent-sky-400"
                   />
                   <span>{tr(lang, 'Генерировать swaylock/config', 'Generate swaylock/config')}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ecosystem.includeSatty ?? true}
+                    onChange={(e) =>
+                      onUpdateEcosystem((prev) => ({
+                        ...prev,
+                        includeSatty: e.target.checked,
+                      }))
+                    }
+                    className="accent-sky-400"
+                  />
+                  <span>{tr(lang, 'Генерировать satty/config.toml', 'Generate satty/config.toml')}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ecosystem.includeYazi ?? true}
+                    onChange={(e) =>
+                      onUpdateEcosystem((prev) => ({
+                        ...prev,
+                        includeYazi: e.target.checked,
+                      }))
+                    }
+                    className="accent-sky-400"
+                  />
+                  <span>{tr(lang, 'Генерировать yazi/theme.toml', 'Generate yazi/theme.toml')}</span>
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={ecosystem.includeNvim ?? true}
+                    onChange={(e) =>
+                      onUpdateEcosystem((prev) => ({
+                        ...prev,
+                        includeNvim: e.target.checked,
+                      }))
+                    }
+                    className="accent-sky-400"
+                  />
+                  <span>{tr(lang, 'Генерировать nvim/init.lua', 'Generate nvim/init.lua')}</span>
                 </label>
                 <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
                   <input

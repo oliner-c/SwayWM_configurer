@@ -117,7 +117,7 @@ export const GitPanel: React.FC<GitPanelProps> = ({
   const activeFileDiff = inspectedDiff.files[activeDiffFile];
 
   return (
-    <div className="p-5 space-y-6 overflow-y-auto h-full">
+    <div className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-100">

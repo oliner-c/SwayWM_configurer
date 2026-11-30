@@ -85,7 +85,8 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
         ? Math.max(8, row * 20 - scrollTop - estimatedPopupHeight + 8)
         : Math.max(24, Math.min(lineBottom, Math.max(24, containerHeight - estimatedPopupHeight - 8)));
 
-    const left = Math.min(Math.max(col * 7.8 + 16, 16), Math.max(16, containerWidth - 332));
+    const maxLeft = Math.max(8, containerWidth - Math.min(320, containerWidth - 16));
+    const left = Math.min(Math.max(col * 7.8 + 12, 8), maxLeft);
     return { top, left };
   }, [currentContent, cursorOffset, autocomplete.items.length]);
 
@@ -265,7 +266,7 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
                   onSelectFile(tab.id);
                   setShowAutocomplete(false);
                 }}
-                className={`px-3 py-1.5 text-xs font-mono rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 min-h-[36px] sm:min-h-0 py-1.5 text-xs font-mono rounded-md transition-colors whitespace-nowrap ${
                   isSelected
                     ? 'bg-slate-800 text-sky-300 font-medium'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
@@ -287,16 +288,19 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
               setSelectedIndex(0);
               setShowAutocomplete((v) => !v);
             }}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-sky-300 bg-slate-800/70 hover:bg-slate-800 rounded-md transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 min-h-[36px] sm:min-h-0 py-1 text-xs font-medium text-slate-300 hover:text-sky-300 bg-slate-800/70 hover:bg-slate-800 rounded-md transition-colors"
           >
             <Sparkles className="w-3 h-3" aria-hidden="true" />
-            {tr(lang, 'Автодополнение (Ctrl+Space)', 'Autocomplete (Ctrl+Space)')}
+            <span className="sm:hidden">{tr(lang, 'Подсказки', 'Complete')}</span>
+            <span className="hidden sm:inline">
+              {tr(lang, 'Автодополнение (Ctrl+Space)', 'Autocomplete (Ctrl+Space)')}
+            </span>
           </button>
         </div>
       </div>
 
       {/* Editor Surface */}
-      <div className="relative flex-1 min-h-0 flex overflow-hidden">
+      <div className="relative flex-1 min-h-[380px] sm:min-h-[420px] lg:min-h-0 flex overflow-hidden">
         {/* Line Numbers Gutter */}
         <div
           ref={gutterRef}
@@ -363,7 +367,7 @@ export const CodeEditorPane: React.FC<CodeEditorPaneProps> = ({
               aria-label={tr(lang, 'Варианты автодополнения', 'Autocomplete suggestions')}
               data-testid="autocomplete-popup"
               style={{ top: `${caretCoords.top}px`, left: `${caretCoords.left}px` }}
-              className="absolute z-30 w-80 max-h-64 overflow-y-auto rounded-lg border border-slate-700 bg-[#111827] shadow-2xl divide-y divide-slate-800/80"
+              className="absolute z-30 w-72 sm:w-80 max-w-[calc(100vw-3rem)] max-h-64 overflow-y-auto rounded-lg border border-slate-700 bg-[#111827] shadow-2xl divide-y divide-slate-800/80"
             >
               {autocomplete.items.map((item, idx) => {
                 const isSelected = idx === selectedIndex;

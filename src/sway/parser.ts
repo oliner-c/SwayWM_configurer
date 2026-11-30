@@ -753,6 +753,43 @@ export function serializeSwayConfig(model: SwayConfigModel): string {
   return lines.join('\n');
 }
 
+export function hasBindsymFlag(flags: string | undefined, flag: string): boolean {
+  if (!flags) return false;
+  return flags
+    .trim()
+    .split(/\s+/)
+    .includes(flag);
+}
+
+export function toggleBindsymFlag(
+  flags: string | undefined,
+  flag: string,
+  enabled: boolean
+): string | undefined {
+  const tokens = (flags ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const filtered = tokens.filter((t) => t !== flag);
+  if (enabled) {
+    filtered.push(flag);
+  }
+  return filtered.length > 0 ? filtered.join(' ') : undefined;
+}
+
+export function applyLayoutIndependentBindings(
+  model: SwayConfigModel,
+  enabled: boolean
+): SwayConfigModel {
+  return {
+    ...model,
+    keybindings: model.keybindings.map((kb) => ({
+      ...kb,
+      flags: toggleBindsymFlag(kb.flags, '--to-code', enabled),
+    })),
+  };
+}
+
 // Authoritative directive registries per `man 5 sway`, `man 5 sway-bar`, and `man 5 sway-input`
 const KNOWN_TOP_DIRECTIVES = new Set([
   'set',

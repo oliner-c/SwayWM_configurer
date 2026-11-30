@@ -4,19 +4,28 @@ import { WaybarConfigModel } from '../waybar/types';
 export type EcosystemFileId =
   | 'alacritty/alacritty.toml'
   | 'foot/foot.ini'
+  | 'kitty/kitty.conf'
   | 'wofi/style.css'
   | 'wofi/config'
   | 'fuzzel/fuzzel.ini'
   | 'mako/config'
+  | 'swaync/config.json'
+  | 'swaync/style.css'
   | 'swaylock/config'
+  | 'satty/config.toml'
+  | 'yazi/theme.toml'
+  | 'nvim/init.lua'
   | 'gtk-3.0/settings.ini';
 
 export interface EcosystemSettings {
-  terminalApp: 'alacritty' | 'foot';
+  terminalApp: 'alacritty' | 'foot' | 'kitty';
   launcherApp: 'wofi' | 'fuzzel';
   notifyApp: 'mako' | 'swaync';
   includeSwaylock: boolean;
   includeGtk: boolean;
+  includeSatty?: boolean;
+  includeYazi?: boolean;
+  includeNvim?: boolean;
   terminalOpacity: number;
   terminalPadding: number;
   terminalDecorations?: 'None' | 'Full';
@@ -45,6 +54,29 @@ export interface EcosystemSettings {
   gtkCursorSize?: number;
   gtkOverlayScrolling?: boolean;
   gtkAnimations?: boolean;
+  sattyInitialTool?: 'pointer' | 'crop' | 'line' | 'arrow' | 'rectangle' | 'text' | 'marker' | 'blur' | 'highlight' | 'brush';
+  sattyCornerRoundness?: number;
+  sattyFullscreen?: boolean;
+  sattyEarlyExit?: boolean;
+  sattyDisableNotifications?: boolean;
+  sattyOutputFilename?: string;
+  yaziBorderType?: 'rounded' | 'plain' | 'double' | 'thick';
+  yaziShowHidden?: boolean;
+  yaziSortBy?: 'natural' | 'alphabetical' | 'modified' | 'size';
+  swayncPositionX?: 'right' | 'left' | 'center';
+  swayncPositionY?: 'top' | 'bottom';
+  swayncControlCenterWidth?: number;
+  swayncNotificationWidth?: number;
+  nvimLeader?: ' ' | ',' | '\\';
+  nvimTabWidth?: number;
+  nvimExpandTab?: boolean;
+  nvimRelativeNumber?: boolean;
+  nvimCursorLine?: boolean;
+  nvimSignColumn?: 'yes' | 'auto' | 'no';
+  nvimClipboard?: 'unnamedplus' | 'unnamed' | 'none';
+  nvimMouse?: 'a' | 'nv' | '';
+  nvimWrap?: boolean;
+  nvimTransparent?: boolean;
   colorMode: 'auto' | 'dark' | 'light';
 }
 
@@ -81,6 +113,9 @@ export function createDefaultEcosystemSettings(): EcosystemSettings {
     notifyApp: 'mako',
     includeSwaylock: true,
     includeGtk: true,
+    includeSatty: true,
+    includeYazi: true,
+    includeNvim: true,
     terminalOpacity: 0.94,
     terminalPadding: 12,
     terminalDecorations: 'None',
@@ -109,6 +144,29 @@ export function createDefaultEcosystemSettings(): EcosystemSettings {
     gtkCursorSize: 24,
     gtkOverlayScrolling: true,
     gtkAnimations: true,
+    sattyInitialTool: 'brush',
+    sattyCornerRoundness: 10,
+    sattyFullscreen: false,
+    sattyEarlyExit: true,
+    sattyDisableNotifications: false,
+    sattyOutputFilename: '~/Pictures/satty-%Y-%m-%d_%H:%M:%S.png',
+    yaziBorderType: 'rounded',
+    yaziShowHidden: false,
+    yaziSortBy: 'natural',
+    swayncPositionX: 'right',
+    swayncPositionY: 'top',
+    swayncControlCenterWidth: 420,
+    swayncNotificationWidth: 380,
+    nvimLeader: ' ',
+    nvimTabWidth: 2,
+    nvimExpandTab: true,
+    nvimRelativeNumber: true,
+    nvimCursorLine: true,
+    nvimSignColumn: 'yes',
+    nvimClipboard: 'unnamedplus',
+    nvimMouse: 'a',
+    nvimWrap: false,
+    nvimTransparent: true,
     colorMode: 'auto',
   };
 }
@@ -340,6 +398,62 @@ bright7=${fg}
 `;
 }
 
+export function generateKittyConf(palette: SystemPalette, eco: EcosystemSettings): string {
+  const red = palette.urgent;
+  const green = palette.isDark ? '#8FA893' : '#4E7557';
+  const yellow = palette.isDark ? '#D0C4A8' : '#947843';
+  const blue = palette.isDark ? '#7FA4A0' : '#4A7470';
+  const magenta = palette.isDark ? '#B29BA8' : '#7C5D70';
+  const cyan = palette.isDark ? '#86ADA5' : '#4A7A73';
+  const cursorShape = (eco.terminalCursorStyle ?? 'Block').toLowerCase();
+  const blinkInterval = (eco.terminalCursorBlink ?? 'On') === 'Off' ? '0' : '0.5';
+  const scrollback = eco.terminalScrollback ?? 10000;
+  const hideDecorations = (eco.terminalDecorations ?? 'None') === 'None' ? 'yes' : 'no';
+
+  return `# Сгенерировано SwayForge — Единая тема для Kitty
+# ~/.config/kitty/kitty.conf
+
+font_family      ${palette.fontFamily}
+font_size        ${palette.fontSize}.0
+
+background_opacity      ${eco.terminalOpacity.toFixed(2)}
+window_padding_width    ${eco.terminalPadding}
+hide_window_decorations ${hideDecorations}
+scrollback_lines        ${scrollback}
+confirm_os_window_close 0
+
+cursor_shape         ${cursorShape}
+cursor_blink_interval ${blinkInterval}
+
+foreground           ${palette.fg}
+background           ${palette.bg}
+selection_foreground ${palette.accentFg}
+selection_background ${palette.accent}
+cursor               ${palette.accent}
+cursor_text_color    ${palette.bg}
+active_border_color  ${palette.border}
+inactive_border_color ${palette.surfaceAlt}
+
+color0  ${palette.surface}
+color1  ${red}
+color2  ${green}
+color3  ${yellow}
+color4  ${blue}
+color5  ${magenta}
+color6  ${cyan}
+color7  ${palette.mutedFg}
+
+color8  ${palette.surfaceAlt}
+color9  ${red}
+color10 ${green}
+color11 ${yellow}
+color12 ${blue}
+color13 ${magenta}
+color14 ${cyan}
+color15 ${palette.fg}
+`;
+}
+
 export function generateWofiConfig(eco: EcosystemSettings): string {
   const termCmd = eco.terminalApp;
   const width = eco.launcherWidth ?? 520;
@@ -553,6 +667,276 @@ gtk-overlay-scrolling=${overlayScrolling ? 1 : 0}
 `;
 }
 
+export function generateSattyToml(palette: SystemPalette, eco: EcosystemSettings): string {
+  const initialTool = eco.sattyInitialTool ?? 'brush';
+  const roundness = eco.sattyCornerRoundness ?? 10;
+  const fullscreen = eco.sattyFullscreen ?? false;
+  const earlyExit = eco.sattyEarlyExit ?? true;
+  const disableNotif = eco.sattyDisableNotifications ?? false;
+  const outputFilename =
+    eco.sattyOutputFilename?.trim() || '~/Pictures/satty-%Y-%m-%d_%H:%M:%S.png';
+
+  return `# Сгенерировано SwayForge — Единая настройка Satty (аннотация скриншотов)
+# ~/.config/satty/config.toml
+
+[general]
+fullscreen = ${fullscreen}
+early-exit = ${earlyExit}
+corner-roundness = ${roundness}
+initial-tool = "${initialTool}"
+copy-command = "wl-copy"
+annotation-size-factor = 2
+output-filename = "${outputFilename}"
+disable-notifications = ${disableNotif}
+
+[font]
+family = "${palette.fontFamily}"
+style = "Regular"
+
+[color-palette]
+palette = [
+  "${palette.accent}",
+  "${palette.urgent}",
+  "${palette.fg}",
+  "${palette.border}",
+  "${palette.surface}",
+]
+`;
+}
+
+export function generateYaziThemeToml(palette: SystemPalette, eco: EcosystemSettings): string {
+  const borderType = eco.yaziBorderType ?? 'rounded';
+  const showHidden = eco.yaziShowHidden ?? false;
+  const sortBy = eco.yaziSortBy ?? 'natural';
+
+  return `# Сгенерировано SwayForge — Единая тема и параметры Yazi
+# ~/.config/yazi/theme.toml
+# (Доп. настройки менеджера: sort_by="${sortBy}", show_hidden=${showHidden})
+
+[mgr]
+cwd = { fg = "${palette.accent}", bold = true }
+hovered = { fg = "${palette.accentFg}", bg = "${palette.accent}", bold = true }
+preview_hovered = { underline = true }
+find_keyword = { fg = "${palette.accent}", bold = true, italic = true }
+find_position = { fg = "${palette.urgent}", bg = "reset", italic = true }
+marker_copied = { fg = "${palette.accent}", bg = "${palette.accent}" }
+marker_cut = { fg = "${palette.urgent}", bg = "${palette.urgent}" }
+marker_selected = { fg = "${palette.border}", bg = "${palette.border}" }
+border_symbol = "│"
+border_style = { fg = "${palette.border}" }
+
+[tabs]
+active = { fg = "${palette.accentFg}", bg = "${palette.accent}", bold = true }
+inactive = { fg = "${palette.mutedFg}", bg = "${palette.surfaceAlt}" }
+
+[status]
+overall = { fg = "${palette.fg}", bg = "${palette.surface}" }
+sep_left = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+
+[input]
+border = { fg = "${palette.border}" }
+title = { fg = "${palette.fg}" }
+value = { fg = "${palette.fg}" }
+selected = { reversed = true }
+
+[which]
+mask = { bg = "${palette.bg}" }
+cand = { fg = "${palette.accent}" }
+rest = { fg = "${palette.mutedFg}" }
+desc = { fg = "${palette.fg}" }
+separator_style = { fg = "${palette.surfaceAlt}" }
+
+[confirm]
+border = { fg = "${palette.border}" }
+title = { fg = "${palette.accent}" }
+content = { fg = "${palette.fg}" }
+list = { fg = "${palette.fg}" }
+btn_yes = { reversed = true }
+
+[notify]
+title_info = { fg = "${palette.accent}" }
+title_warn = { fg = "${palette.accent}" }
+title_error = { fg = "${palette.urgent}" }
+
+# Рекомендуемый фрагмент для ~/.config/yazi/yazi.toml:
+# [mgr]
+# sort_by = "${sortBy}"
+# show_hidden = ${showHidden}
+# border_type = "${borderType}"
+`;
+}
+
+export function generateSwayncConfigJson(eco: EcosystemSettings): string {
+  const posX = eco.swayncPositionX ?? 'right';
+  const posY = eco.swayncPositionY ?? 'top';
+  const ccWidth = eco.swayncControlCenterWidth ?? 420;
+  const notifWidth = eco.swayncNotificationWidth ?? 380;
+  const timeoutSec = Math.max(1, Math.round((eco.makoTimeout ?? 5000) / 1000));
+
+  return JSON.stringify(
+    {
+      positionX: posX,
+      positionY: posY,
+      'layer': 'overlay',
+      'control-center-layer': 'top',
+      'control-center-margin-top': 10,
+      'control-center-margin-bottom': 10,
+      'control-center-margin-right': 10,
+      'control-center-margin-left': 10,
+      'control-center-width': ccWidth,
+      'notification-window-width': notifWidth,
+      'timeout': timeoutSec,
+      'timeout-low': Math.max(1, Math.round(timeoutSec * 0.6)),
+      'timeout-critical': 0,
+      'fit-to-screen': true,
+      'widgets': ['title', 'dnd', 'notifications'],
+    },
+    null,
+    2
+  );
+}
+
+export function generateSwayncStyleCss(palette: SystemPalette, eco: EcosystemSettings): string {
+  const r = eco.uiCornerRadius;
+  const bw = eco.uiBorderWidth ?? 2;
+  return `/* Сгенерировано SwayForge — Единый стиль SwayNC под SwayWM + Waybar */
+/* ~/.config/swaync/style.css */
+
+* {
+  font-family: "${palette.fontFamily}", sans-serif;
+  font-size: ${palette.fontSize + 1}px;
+}
+
+.control-center {
+  background: ${palette.surface};
+  border: ${bw}px solid ${palette.border};
+  border-radius: ${r}px;
+  color: ${palette.fg};
+  padding: 10px;
+}
+
+.notification-row .notification-background .notification {
+  background: ${palette.surface};
+  border: ${bw}px solid ${palette.border};
+  border-radius: ${r}px;
+  color: ${palette.fg};
+  margin: 6px;
+}
+
+.notification-row .notification-background .notification.critical {
+  border-color: ${palette.urgent};
+  background: ${palette.bg};
+  color: ${palette.urgentFg};
+}
+
+.widget-title > button,
+.close-button {
+  background: ${palette.surfaceAlt};
+  color: ${palette.fg};
+  border-radius: ${Math.max(4, Math.min(r, 10))}px;
+}
+
+.widget-dnd > switch:checked {
+  background: ${palette.accent};
+}
+`;
+}
+
+export function generateNvimInitLua(palette: SystemPalette, eco: EcosystemSettings): string {
+  const leader = eco.nvimLeader ?? ' ';
+  const leaderEscaped = leader === '\\' ? '\\\\' : leader;
+  const tabWidth = eco.nvimTabWidth ?? 2;
+  const expandTab = eco.nvimExpandTab ?? true;
+  const relNum = eco.nvimRelativeNumber ?? true;
+  const cursorLine = eco.nvimCursorLine ?? true;
+  const signColumn = eco.nvimSignColumn ?? 'yes';
+  const clipboard = eco.nvimClipboard ?? 'unnamedplus';
+  const mouse = eco.nvimMouse ?? 'a';
+  const wrap = eco.nvimWrap ?? false;
+  const transparent = eco.nvimTransparent ?? true;
+
+  const green = palette.isDark ? '#8FA893' : '#4E7557';
+  const blue = palette.isDark ? '#7FA4A0' : '#4A7470';
+  const magenta = palette.isDark ? '#B29BA8' : '#7C5D70';
+  const normalBg = transparent ? 'NONE' : palette.bg;
+
+  return `-- Сгенерировано SwayForge — Единая конфигурация NeoVim под SwayWM + Waybar
+-- ~/.config/nvim/init.lua
+
+vim.g.mapleader = "${leaderEscaped}"
+vim.g.maplocalleader = "${leaderEscaped}"
+
+local opt = vim.opt
+opt.termguicolors = true
+opt.number = true
+opt.relativenumber = ${relNum}
+opt.cursorline = ${cursorLine}
+opt.signcolumn = "${signColumn}"
+opt.wrap = ${wrap}
+opt.scrolloff = 6
+opt.sidescrolloff = 6
+
+-- Отступы и табуляция
+opt.tabstop = ${tabWidth}
+opt.softtabstop = ${tabWidth}
+opt.shiftwidth = ${tabWidth}
+opt.expandtab = ${expandTab}
+opt.smartindent = true
+
+-- Поиск и интерфейс окон
+opt.ignorecase = true
+opt.smartcase = true
+opt.incsearch = true
+opt.hlsearch = true
+opt.splitright = true
+opt.splitbelow = true
+opt.updatetime = 250
+opt.mouse = "${mouse}"
+${clipboard === 'none' ? '-- Системный буфер обмена отключён' : `opt.clipboard = "${clipboard}"`}
+
+-- Единая палитра SwayForge (${palette.isDark ? 'Dark' : 'Light'})
+vim.o.background = "${palette.isDark ? 'dark' : 'light'}"
+local function apply_swayforge_theme()
+  local hl = vim.api.nvim_set_hl
+  hl(0, "Normal", { fg = "${palette.fg}", bg = "${normalBg}" })
+  hl(0, "NormalNC", { fg = "${palette.fg}", bg = "${normalBg}" })
+  hl(0, "NormalFloat", { fg = "${palette.fg}", bg = "${palette.surface}" })
+  hl(0, "FloatBorder", { fg = "${palette.border}", bg = "${palette.surface}" })
+  hl(0, "CursorLine", { bg = "${palette.surfaceAlt}" })
+  hl(0, "CursorLineNr", { fg = "${palette.accent}", bold = true })
+  hl(0, "LineNr", { fg = "${palette.mutedFg}" })
+  hl(0, "SignColumn", { bg = "${normalBg}" })
+  hl(0, "Visual", { fg = "${palette.accentFg}", bg = "${palette.accent}" })
+  hl(0, "Search", { fg = "${palette.accentFg}", bg = "${palette.accent}" })
+  hl(0, "StatusLine", { fg = "${palette.fg}", bg = "${palette.surface}" })
+  hl(0, "StatusLineNC", { fg = "${palette.mutedFg}", bg = "${palette.surfaceAlt}" })
+  hl(0, "VertSplit", { fg = "${palette.surfaceAlt}" })
+  hl(0, "WinSeparator", { fg = "${palette.surfaceAlt}" })
+  hl(0, "Pmenu", { fg = "${palette.fg}", bg = "${palette.surface}" })
+  hl(0, "PmenuSel", { fg = "${palette.accentFg}", bg = "${palette.accent}", bold = true })
+  hl(0, "Comment", { fg = "${palette.mutedFg}", italic = true })
+  hl(0, "String", { fg = "${green}" })
+  hl(0, "Keyword", { fg = "${palette.accent}", bold = true })
+  hl(0, "Function", { fg = "${blue}" })
+  hl(0, "Type", { fg = "${magenta}" })
+  hl(0, "DiagnosticError", { fg = "${palette.urgent}" })
+  hl(0, "DiagnosticWarn", { fg = "${palette.accent}" })
+  hl(0, "DiagnosticInfo", { fg = "${blue}" })
+end
+apply_swayforge_theme()
+
+-- Базовые горячие клавиши
+vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>", { desc = "Сбросить подсветку поиска" })
+vim.keymap.set("n", "<leader>w", "<cmd>w<CR>", { desc = "Сохранить файл" })
+vim.keymap.set("n", "<leader>q", "<cmd>q<CR>", { desc = "Закрыть окно" })
+vim.keymap.set("n", "<C-h>", "<C-w>h", { desc = "Перейти влево" })
+vim.keymap.set("n", "<C-j>", "<C-w>j", { desc = "Перейти вниз" })
+vim.keymap.set("n", "<C-k>", "<C-w>k", { desc = "Перейти вверх" })
+vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Перейти вправо" })
+`;
+}
+
 export function generateUnifiedEcosystemFiles(
   sway: SwayConfigModel,
   waybar: WaybarConfigModel,
@@ -569,6 +953,15 @@ export function generateUnifiedEcosystemFiles(
       pathHint: '~/.config/alacritty/alacritty.toml',
       downloadName: 'alacritty.toml',
       content: generateAlacrittyToml(palette, eco),
+    });
+  } else if (eco.terminalApp === 'kitty') {
+    files.push({
+      id: 'kitty/kitty.conf',
+      appLabel: 'Kitty (Терминал)',
+      packageName: 'kitty',
+      pathHint: '~/.config/kitty/kitty.conf',
+      downloadName: 'kitty.conf',
+      content: generateKittyConf(palette, eco),
     });
   } else {
     files.push({
@@ -611,14 +1004,35 @@ export function generateUnifiedEcosystemFiles(
     });
   }
 
-  files.push({
-    id: 'mako/config',
-    appLabel: 'Mako (Уведомления)',
-    packageName: 'mako',
-    pathHint: '~/.config/mako/config',
-    downloadName: 'mako-config',
-    content: generateMakoConfig(palette, eco),
-  });
+  if (eco.notifyApp === 'swaync') {
+    files.push(
+      {
+        id: 'swaync/config.json',
+        appLabel: 'SwayNC Config (Уведомления)',
+        packageName: 'swaync',
+        pathHint: '~/.config/swaync/config.json',
+        downloadName: 'swaync-config.json',
+        content: generateSwayncConfigJson(eco),
+      },
+      {
+        id: 'swaync/style.css',
+        appLabel: 'SwayNC CSS (Уведомления)',
+        packageName: 'swaync',
+        pathHint: '~/.config/swaync/style.css',
+        downloadName: 'swaync-style.css',
+        content: generateSwayncStyleCss(palette, eco),
+      }
+    );
+  } else {
+    files.push({
+      id: 'mako/config',
+      appLabel: 'Mako (Уведомления)',
+      packageName: 'mako',
+      pathHint: '~/.config/mako/config',
+      downloadName: 'mako-config',
+      content: generateMakoConfig(palette, eco),
+    });
+  }
 
   if (eco.includeSwaylock) {
     files.push({
@@ -628,6 +1042,39 @@ export function generateUnifiedEcosystemFiles(
       pathHint: '~/.config/swaylock/config',
       downloadName: 'swaylock-config',
       content: generateSwaylockConfig(palette, eco),
+    });
+  }
+
+  if (eco.includeSatty ?? true) {
+    files.push({
+      id: 'satty/config.toml',
+      appLabel: 'Satty (Скриншоты)',
+      packageName: 'satty',
+      pathHint: '~/.config/satty/config.toml',
+      downloadName: 'satty-config.toml',
+      content: generateSattyToml(palette, eco),
+    });
+  }
+
+  if (eco.includeYazi ?? true) {
+    files.push({
+      id: 'yazi/theme.toml',
+      appLabel: 'Yazi (Файловый менеджер)',
+      packageName: 'yazi',
+      pathHint: '~/.config/yazi/theme.toml',
+      downloadName: 'yazi-theme.toml',
+      content: generateYaziThemeToml(palette, eco),
+    });
+  }
+
+  if (eco.includeNvim ?? true) {
+    files.push({
+      id: 'nvim/init.lua',
+      appLabel: 'NeoVim (Редактор)',
+      packageName: 'neovim',
+      pathHint: '~/.config/nvim/init.lua',
+      downloadName: 'init.lua',
+      content: generateNvimInitLua(palette, eco),
     });
   }
 

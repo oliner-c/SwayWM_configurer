@@ -22,6 +22,13 @@ export const TOP_LEVEL_SUGGESTIONS: AutocompleteItem[] = [
     documentation: 'Привязывает комбинацию клавиш к команде Sway или запуску программы.',
   },
   {
+    label: 'bindsym --to-code',
+    insertText: 'bindsym --to-code $mod+Return exec $term',
+    category: 'directive',
+    detail: 'Независимо от раскладки',
+    documentation: 'Привязывает шорткат к физическому коду клавиши — работает при любой раскладке клавиатуры.',
+  },
+  {
     label: 'gaps inner',
     insertText: 'gaps inner 8',
     category: 'directive',
@@ -179,6 +186,8 @@ const INPUT_SUGGESTIONS: AutocompleteItem[] = [
 ];
 
 const KEY_AND_COMMAND_SUGGESTIONS: AutocompleteItem[] = [
+  { label: '--to-code', insertText: '--to-code ', category: 'option', detail: 'Независимо от раскладки', documentation: 'Привязывает комбинацию к физическому коду клавиши (работает на русской и др. раскладках)' },
+  { label: '--locked', insertText: '--locked ', category: 'option', detail: 'При блокировке экрана', documentation: 'Срабатывает даже при активной блокировке (например, swaylock)' },
   { label: 'exec', insertText: 'exec ', category: 'command', detail: 'Запуск команды', documentation: 'Запустить приложение или shell-команду' },
   { label: 'kill', insertText: 'kill', category: 'command', detail: 'Закрыть окно', documentation: 'Закрывает сфокусированное окно' },
   { label: 'fullscreen toggle', insertText: 'fullscreen toggle', category: 'command', detail: 'На весь экран', documentation: 'Переключает полноэкранный режим' },

@@ -86,10 +86,10 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm"
     >
-      <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl border border-slate-800 bg-[#0E131E] shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+      <div className="w-full max-w-2xl max-h-[92vh] sm:max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-xl border border-slate-800 bg-[#0E131E] shadow-2xl overflow-hidden pb-safe sm:pb-0">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div>
             <h2 id="export-modal-title" className="text-base font-semibold text-slate-100">
               {tr(
@@ -117,11 +117,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         </div>
 
         {/* Scope Switcher */}
-        <div className="px-5 pt-3 flex items-center gap-1.5 shrink-0">
+        <div className="px-4 sm:px-5 pt-3 flex items-center gap-1.5 shrink-0 overflow-x-auto">
           <button
             type="button"
             onClick={() => setScopeTab('core')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               scopeTab === 'core'
                 ? 'bg-slate-800 text-sky-300'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
@@ -132,7 +132,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           <button
             type="button"
             onClick={() => setScopeTab('ecosystem')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
               scopeTab === 'ecosystem'
                 ? 'bg-slate-800 text-sky-300'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
@@ -142,7 +142,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
           {scopeTab === 'core' ? (
             <div className="divide-y divide-slate-800/80 border border-slate-800/80 rounded-lg bg-[#090D14]">
               {fileItems.map((item) => (

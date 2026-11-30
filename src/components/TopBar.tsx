@@ -28,7 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   ];
 
   return (
-    <header className="h-14 border-b border-slate-800/80 bg-[#0B0F17] px-5 flex items-center justify-between gap-4 shrink-0">
+    <header className="h-12 md:h-14 border-b border-slate-800/80 bg-[#0B0F17] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 shrink-0 sticky top-0 z-30 md:static">
       {/* Zone 1: Single text element wordmark */}
       <a
         href="#top"
@@ -104,10 +104,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenExport}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs font-semibold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
         >
-          <Download className="w-3.5 h-3.5" aria-hidden="true" />
-          {tr(lang, 'Экспорт конфигов', 'Export Configs')}
+          <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="sm:hidden">{tr(lang, 'Экспорт', 'Export')}</span>
+          <span className="hidden sm:inline">{tr(lang, 'Экспорт конфигов', 'Export Configs')}</span>
         </button>
       </div>
     </header>

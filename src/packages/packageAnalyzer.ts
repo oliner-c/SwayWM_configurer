@@ -642,10 +642,15 @@ export function applyPackagesToSwayModel(
 export type AppConfigSectionId =
   | 'app-alacritty'
   | 'app-foot'
+  | 'app-kitty'
   | 'app-wofi'
   | 'app-fuzzel'
   | 'app-mako'
+  | 'app-swaync'
   | 'app-swaylock'
+  | 'app-satty'
+  | 'app-yazi'
+  | 'app-nvim'
   | 'app-gtk';
 
 export interface DetectedConfigurableSection {
@@ -653,7 +658,83 @@ export interface DetectedConfigurableSection {
   label: string;
   packageName: string;
   configPath: string;
+  installed?: boolean;
 }
+
+const ALL_CONFIGURABLE_CATALOG: DetectedConfigurableSection[] = [
+  {
+    id: 'app-alacritty',
+    label: 'Alacritty',
+    packageName: 'alacritty',
+    configPath: '~/.config/alacritty/alacritty.toml',
+  },
+  {
+    id: 'app-foot',
+    label: 'Foot',
+    packageName: 'foot',
+    configPath: '~/.config/foot/foot.ini',
+  },
+  {
+    id: 'app-kitty',
+    label: 'Kitty',
+    packageName: 'kitty',
+    configPath: '~/.config/kitty/kitty.conf',
+  },
+  {
+    id: 'app-wofi',
+    label: 'Wofi',
+    packageName: 'wofi',
+    configPath: '~/.config/wofi/style.css',
+  },
+  {
+    id: 'app-fuzzel',
+    label: 'Fuzzel',
+    packageName: 'fuzzel',
+    configPath: '~/.config/fuzzel/fuzzel.ini',
+  },
+  {
+    id: 'app-mako',
+    label: 'Mako',
+    packageName: 'mako',
+    configPath: '~/.config/mako/config',
+  },
+  {
+    id: 'app-swaync',
+    label: 'SwayNC',
+    packageName: 'swaync',
+    configPath: '~/.config/swaync/style.css',
+  },
+  {
+    id: 'app-swaylock',
+    label: 'Swaylock',
+    packageName: 'swaylock',
+    configPath: '~/.config/swaylock/config',
+  },
+  {
+    id: 'app-satty',
+    label: 'Satty',
+    packageName: 'satty',
+    configPath: '~/.config/satty/config.toml',
+  },
+  {
+    id: 'app-yazi',
+    label: 'Yazi',
+    packageName: 'yazi',
+    configPath: '~/.config/yazi/theme.toml',
+  },
+  {
+    id: 'app-nvim',
+    label: 'NeoVim',
+    packageName: 'neovim',
+    configPath: '~/.config/nvim/init.lua',
+  },
+  {
+    id: 'app-gtk',
+    label: 'GTK 3/4',
+    packageName: 'gtk3',
+    configPath: '~/.config/gtk-3.0/settings.ini',
+  },
+];
 
 /**
  * Returns only configurable application sections that correspond to packages actually detected in the analysis.
@@ -672,6 +753,7 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Alacritty',
       packageName: 'alacritty',
       configPath: '~/.config/alacritty/alacritty.toml',
+      installed: true,
     });
   }
 
@@ -681,6 +763,17 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Foot',
       packageName: 'foot',
       configPath: '~/.config/foot/foot.ini',
+      installed: true,
+    });
+  }
+
+  if (pkgSet.has('kitty')) {
+    sections.push({
+      id: 'app-kitty',
+      label: 'Kitty',
+      packageName: 'kitty',
+      configPath: '~/.config/kitty/kitty.conf',
+      installed: true,
     });
   }
 
@@ -690,6 +783,7 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Wofi',
       packageName: 'wofi',
       configPath: '~/.config/wofi/style.css',
+      installed: true,
     });
   }
 
@@ -699,6 +793,7 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Fuzzel',
       packageName: 'fuzzel',
       configPath: '~/.config/fuzzel/fuzzel.ini',
+      installed: true,
     });
   }
 
@@ -708,6 +803,17 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Mako',
       packageName: 'mako',
       configPath: '~/.config/mako/config',
+      installed: true,
+    });
+  }
+
+  if (pkgSet.has('swaync')) {
+    sections.push({
+      id: 'app-swaync',
+      label: 'SwayNC',
+      packageName: 'swaync',
+      configPath: '~/.config/swaync/style.css',
+      installed: true,
     });
   }
 
@@ -722,6 +828,38 @@ export function getConfigurableAppsFromAnalysis(
       label: 'Swaylock',
       packageName: lockerPkg,
       configPath: '~/.config/swaylock/config',
+      installed: true,
+    });
+  }
+
+  if (pkgSet.has('satty')) {
+    sections.push({
+      id: 'app-satty',
+      label: 'Satty',
+      packageName: 'satty',
+      configPath: '~/.config/satty/config.toml',
+      installed: true,
+    });
+  }
+
+  if (pkgSet.has('yazi')) {
+    sections.push({
+      id: 'app-yazi',
+      label: 'Yazi',
+      packageName: 'yazi',
+      configPath: '~/.config/yazi/theme.toml',
+      installed: true,
+    });
+  }
+
+  const nvimPkg = pkgSet.has('neovim') ? 'neovim' : pkgSet.has('nvim') ? 'nvim' : null;
+  if (nvimPkg) {
+    sections.push({
+      id: 'app-nvim',
+      label: 'NeoVim',
+      packageName: nvimPkg,
+      configPath: '~/.config/nvim/init.lua',
+      installed: true,
     });
   }
 
@@ -734,9 +872,31 @@ export function getConfigurableAppsFromAnalysis(
       label: pkgSet.has('thunar') ? 'GTK (Thunar)' : 'GTK 3/4',
       packageName: gtkMatched,
       configPath: '~/.config/gtk-3.0/settings.ini',
+      installed: true,
     });
   }
 
   return sections;
 }
+
+/**
+ * Returns all customizable application sections so every supported program appears in Sections,
+ * placing detected/installed packages first when a package analysis is available.
+ */
+export function getAllConfigurableApps(
+  analysis?: PackageAnalysisResult
+): DetectedConfigurableSection[] {
+  if (!analysis || analysis.totalPackages === 0) {
+    return ALL_CONFIGURABLE_CATALOG.map((item) => ({ ...item }));
+  }
+
+  const detected = getConfigurableAppsFromAnalysis(analysis);
+  const detectedIds = new Set(detected.map((d) => d.id));
+  const remaining = ALL_CONFIGURABLE_CATALOG.filter((item) => !detectedIds.has(item.id)).map(
+    (item) => ({ ...item, installed: false })
+  );
+
+  return [...detected, ...remaining];
+}
+
 

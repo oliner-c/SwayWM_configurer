@@ -766,7 +766,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
           borderRadius: `${Math.min(ecosystem.uiCornerRadius, 14)}px`,
           fontFamily: palette.fontFamily,
         }}
-        className="absolute inset-x-10 top-1/2 -translate-y-1/2 z-20 p-2.5 shadow-2xl space-y-1.5"
+        className="absolute inset-x-3 sm:inset-x-10 top-1/2 -translate-y-1/2 z-20 p-2.5 shadow-2xl space-y-1.5"
       >
         <div className="flex items-center justify-between gap-2">
           <div
@@ -1080,7 +1080,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       className="flex flex-col h-full bg-[#0E131E]"
     >
       {/* Preview controls header */}
-      <div className="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-3.5 sm:px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-100">
             {tr(lang, 'Живой предпросмотр рабочего стола', 'Live Desktop Preview')}
@@ -1142,7 +1142,7 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
       </div>
 
       {/* Monitor Frame + Interactive Program/Applet Strip + Summary */}
-      <div className="p-4 flex-1 flex flex-col justify-start gap-3 overflow-y-auto">
+      <div className="p-3 sm:p-4 flex-1 flex flex-col justify-start gap-3 overflow-y-auto">
         <div
           data-testid="sway-monitor-screen"
           style={{ backgroundColor: wallpaperColor }}
@@ -1219,15 +1219,30 @@ export const LivePreview: React.FC<LivePreviewProps> = ({
                 <div className="flex-1 min-h-0">
                   {renderTileWindow(
                     'editor',
-                    'nvim — config',
-                    <div className="space-y-0.5 text-[9.5px]">
-                      <div className="opacity-55">1 set $mod {sway.variables.mod}</div>
-                      <div className="opacity-75">2 set $term {sway.variables.term}</div>
-                      <div className="opacity-95">3 gaps inner {sway.gaps.inner}</div>
-                      <div style={{ color: palette.accent }}>
-                        4 swaybar_command {sway.bar.swaybarCommand}
+                    `nvim — init.lua`,
+                    <div className="space-y-0.5 text-[9px] sm:text-[9.5px]">
+                      <div className="opacity-55">
+                        {ecosystem.nvimRelativeNumber ?? true ? ' 2' : ' 1'} set $mod {sway.variables.mod}
                       </div>
-                    </div>
+                      <div
+                        className="px-0.5 rounded-sm"
+                        style={
+                          ecosystem.nvimCursorLine ?? true
+                            ? { backgroundColor: palette.surfaceAlt }
+                            : undefined
+                        }
+                      >
+                        {ecosystem.nvimRelativeNumber ?? true ? ' 3' : ' 2'} set $term {sway.variables.term}
+                      </div>
+                      <div className="opacity-95">
+                        {ecosystem.nvimRelativeNumber ?? true ? ' 1' : ' 3'} gaps inner {sway.gaps.inner}
+                      </div>
+                      <div style={{ color: palette.accent }}>
+                        {ecosystem.nvimRelativeNumber ?? true ? ' 4' : ' 4'} swaybar_command {sway.bar.swaybarCommand}
+                      </div>
+                    </div>,
+                    false,
+                    ecosystem.nvimTransparent ?? true ? { opacity: ecosystem.terminalOpacity } : undefined
                   )}
                 </div>
                 <div className="flex-1 min-h-0">

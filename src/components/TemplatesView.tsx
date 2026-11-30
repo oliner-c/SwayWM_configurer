@@ -42,7 +42,7 @@ export const TemplatesView: React.FC<TemplatesViewProps> = ({
   };
 
   return (
-    <div className="p-5 space-y-6 overflow-y-auto h-full">
+    <div className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-base font-semibold text-slate-100">
           {tr(lang, 'Готовые шаблоны и импорт конфигурации', 'Ready Templates & Config Import')}

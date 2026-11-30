@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSageSwayConfig, CONFIG_TEMPLATES } from './presets';
-import { parseSwayConfig, serializeSwayConfig, validateSwayConfig } from './parser';
+import {
+  applyLayoutIndependentBindings,
+  hasBindsymFlag,
+  parseSwayConfig,
+  serializeSwayConfig,
+  toggleBindsymFlag,
+  validateSwayConfig,
+} from './parser';
 import { getAutocompleteSuggestions } from './autocomplete';
 import { createDefaultWaybarModel, WAYBAR_THEME_PRESETS } from '../waybar/presets';
 import {
@@ -24,6 +31,7 @@ import {
 import {
   analyzeInstalledPackages,
   applyPackagesToSwayModel,
+  getAllConfigurableApps,
   getConfigurableAppsFromAnalysis,
   parsePackageList,
   SAMPLE_ARCH_SWAY_PACKAGES,
@@ -395,22 +403,53 @@ test('Unified ecosystem engine generates cohesive configs for Alacritty/Foot, Wo
   assert.match(script, /gsettings set org\.gnome\.desktop\.interface color-scheme 'prefer-dark'/);
 });
 
-test('getConfigurableAppsFromAnalysis returns only actually detected configurable apps', () => {
-  const emptySections = getConfigurableAppsFromAnalysis(analyzeInstalledPackages([]));
-  assert.deepEqual(emptySections, []);
+test('getConfigurableAppsFromAnalysis and getAllConfigurableApps list customizable apps properly', () => {
+  const emptyAnalysis = analyzeInstalledPackages([]);
+  assert.deepEqual(getConfigurableAppsFromAnalysis(emptyAnalysis), []);
+
+  const allDefault = getAllConfigurableApps(emptyAnalysis);
+  assert.equal(allDefault.length, 12);
+  assert.ok(allDefault.some((s) => s.id === 'app-kitty'));
+  assert.ok(allDefault.some((s) => s.id === 'app-swaync'));
+  assert.ok(allDefault.some((s) => s.id === 'app-satty'));
+  assert.ok(allDefault.some((s) => s.id === 'app-yazi'));
+  assert.ok(allDefault.some((s) => s.id === 'app-nvim'));
 
   const sampleAnalysis = analyzeInstalledPackages(parsePackageList(SAMPLE_ARCH_SWAY_PACKAGES));
   const sampleIds = getConfigurableAppsFromAnalysis(sampleAnalysis).map((s) => s.id);
-  assert.deepEqual(sampleIds, ['app-alacritty', 'app-foot', 'app-wofi', 'app-gtk']);
+  assert.deepEqual(sampleIds, ['app-alacritty', 'app-foot', 'app-wofi', 'app-satty', 'app-gtk']);
   assert.ok(!sampleIds.includes('app-mako'));
   assert.ok(!sampleIds.includes('app-swaylock'));
   assert.ok(!sampleIds.includes('app-fuzzel'));
 
+  const orderedAll = getAllConfigurableApps(sampleAnalysis);
+  assert.equal(orderedAll.length, 12);
+  assert.deepEqual(
+    orderedAll.slice(0, 5).map((s) => [s.id, s.installed]),
+    [
+      ['app-alacritty', true],
+      ['app-foot', true],
+      ['app-wofi', true],
+      ['app-satty', true],
+      ['app-gtk', true],
+    ]
+  );
+  assert.equal(orderedAll[5].installed, false);
+
   const fullAnalysis = analyzeInstalledPackages(
-    parsePackageList('fuzzel\nmako\nswaylock-effects\ngtk3')
+    parsePackageList('fuzzel\nmako\nswaylock-effects\ngtk3\nyazi\nkitty\nswaync\nneovim')
   );
   const fullIds = getConfigurableAppsFromAnalysis(fullAnalysis).map((s) => s.id);
-  assert.deepEqual(fullIds, ['app-fuzzel', 'app-mako', 'app-swaylock', 'app-gtk']);
+  assert.deepEqual(fullIds, [
+    'app-kitty',
+    'app-fuzzel',
+    'app-mako',
+    'app-swaync',
+    'app-swaylock',
+    'app-yazi',
+    'app-nvim',
+    'app-gtk',
+  ]);
 });
 
 test('Deep Sway customization directives round-trip cleanly without syntax errors', () => {
@@ -604,6 +643,82 @@ test('Nordic template parses cleanly, validates with 0 errors, and pairs with no
   assert.equal(diags.filter((d) => d.severity === 'error').length, 0);
   assert.ok(WAYBAR_THEME_PRESETS['nord-frost']);
 });
+
+test('Ecosystem generates Kitty, SwayNC, Satty, and Yazi configs with custom settings', () => {
+  const sway = parseSwayConfig(buildSageSwayConfig('dark', true));
+  const wb = createDefaultWaybarModel();
+  wb.style = { ...WAYBAR_THEME_PRESETS['sage-dark'].style };
+
+  const eco = {
+    ...createDefaultEcosystemSettings(),
+    terminalApp: 'kitty' as const,
+    notifyApp: 'swaync' as const,
+    includeSatty: true,
+    includeYazi: true,
+    includeNvim: true,
+    sattyInitialTool: 'arrow' as const,
+    sattyCornerRoundness: 14,
+    yaziSortBy: 'modified' as const,
+    yaziShowHidden: true,
+    swayncPositionX: 'left' as const,
+    swayncControlCenterWidth: 460,
+    nvimLeader: ',' as const,
+    nvimTabWidth: 4,
+    nvimRelativeNumber: false,
+    nvimTransparent: false,
+  };
+
+  const files = generateUnifiedEcosystemFiles(sway, wb, eco);
+  const kitty = files.find((f) => f.id === 'kitty/kitty.conf')?.content ?? '';
+  const swayncConf = files.find((f) => f.id === 'swaync/config.json')?.content ?? '';
+  const swayncCss = files.find((f) => f.id === 'swaync/style.css')?.content ?? '';
+  const satty = files.find((f) => f.id === 'satty/config.toml')?.content ?? '';
+  const yazi = files.find((f) => f.id === 'yazi/theme.toml')?.content ?? '';
+  const nvim = files.find((f) => f.id === 'nvim/init.lua')?.content ?? '';
+
+  assert.match(kitty, /background_opacity\s+0\.94/);
+  assert.match(kitty, /cursor_shape\s+block/);
+  assert.match(swayncConf, /"positionX": "left"/);
+  assert.match(swayncConf, /"control-center-width": 460/);
+  assert.match(swayncCss, /\.control-center/);
+  assert.match(satty, /initial-tool = "arrow"/);
+  assert.match(satty, /corner-roundness = 14/);
+  assert.match(yazi, /sort_by = "modified"/);
+  assert.match(yazi, /show_hidden = true/);
+  assert.match(nvim, /vim\.g\.mapleader = ","/);
+  assert.match(nvim, /opt\.shiftwidth = 4/);
+  assert.match(nvim, /opt\.relativenumber = false/);
+  assert.match(nvim, /hl\(0, "Normal", \{ fg = "#[0-9A-Fa-f]{6}", bg = "#[0-9A-Fa-f]{6}" \}\)/);
+});
+
+test('Layout-independent shortcuts (--to-code) toggle cleanly across all bindings while preserving other flags', () => {
+  const base = parseSwayConfig(buildSageSwayConfig('dark', true));
+  assert.equal(base.keybindings.every((kb) => hasBindsymFlag(kb.flags, '--to-code')), false);
+
+  const enabled = applyLayoutIndependentBindings(base, true);
+  assert.ok(enabled.keybindings.length > 0);
+  assert.equal(enabled.keybindings.every((kb) => hasBindsymFlag(kb.flags, '--to-code')), true);
+
+  const volBinding = enabled.keybindings.find((kb) => kb.keys === 'XF86AudioRaiseVolume');
+  assert.ok(volBinding && hasBindsymFlag(volBinding.flags, '--locked'));
+  assert.ok(volBinding && hasBindsymFlag(volBinding.flags, '--to-code'));
+
+  const serialized = serializeSwayConfig(enabled);
+  assert.match(serialized, /bindsym --to-code \$mod\+Return exec \$term/);
+  assert.match(serialized, /bindsym --locked --to-code XF86AudioRaiseVolume/);
+  assert.equal(validateSwayConfig(serialized).filter((d) => d.severity === 'error').length, 0);
+
+  const reparsed = parseSwayConfig(serialized);
+  assert.equal(reparsed.keybindings.every((kb) => hasBindsymFlag(kb.flags, '--to-code')), true);
+
+  const disabled = applyLayoutIndependentBindings(reparsed, false);
+  assert.equal(disabled.keybindings.some((kb) => hasBindsymFlag(kb.flags, '--to-code')), false);
+  const volAfterDisable = disabled.keybindings.find((kb) => kb.keys === 'XF86AudioRaiseVolume');
+  assert.equal(volAfterDisable?.flags, '--locked');
+  assert.equal(toggleBindsymFlag('--locked', '--to-code', true), '--locked --to-code');
+  assert.equal(toggleBindsymFlag('--to-code', '--to-code', false), undefined);
+});
+
 
 
 

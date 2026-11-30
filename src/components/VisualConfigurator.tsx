@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Plus, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Languages, Plus, Trash2, X } from 'lucide-react';
 import { SwayConfigModel } from '../sway/types';
+import {
+  applyLayoutIndependentBindings,
+  hasBindsymFlag,
+  toggleBindsymFlag,
+} from '../sway/parser';
 import { COLOR_THEME_PRESETS } from '../sway/presets';
 import { WaybarConfigModel } from '../waybar/types';
 import { AVAILABLE_WAYBAR_MODULES, WAYBAR_THEME_PRESETS } from '../waybar/presets';
@@ -84,6 +89,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
   if (section.startsWith('app-')) {
     return (
       <AppConfigSection
+        key={section}
         section={section as AppConfigSectionId}
         sway={sway}
         ecosystem={ecosystem}
@@ -116,7 +122,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
     };
 
     return (
-      <div key="section-general" className="p-5 space-y-6 overflow-y-auto h-full">
+      <div key="section-general" className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
         <div>
           <h2 className="text-base font-semibold text-slate-100">
             {tr(lang, 'Переменные и поведение окон', 'Variables & Window Behavior')}
@@ -757,7 +763,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
 
   if (section === 'appearance') {
     return (
-      <div key="section-appearance" className="p-5 space-y-6 overflow-y-auto h-full">
+      <div key="section-appearance" className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
         <div>
           <h2 className="text-base font-semibold text-slate-100">
             {tr(lang, 'Отступы и единая палитра', 'Gaps & Unified Palette')}
@@ -1160,7 +1166,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
     };
 
     return (
-      <div key="section-devices" className="p-5 space-y-6 overflow-y-auto h-full">
+      <div key="section-devices" className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
         <div>
           <h2 className="text-base font-semibold text-slate-100">
             {tr(lang, 'Мониторы и устройства ввода', 'Displays & Input Devices')}
@@ -1607,6 +1613,59 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               />
             </div>
           </div>
+
+          {(() => {
+            const totalBindings = sway.keybindings.length;
+            const toCodeCount = sway.keybindings.filter((kb) =>
+              hasBindsymFlag(kb.flags, '--to-code')
+            ).length;
+            const allToCode = totalBindings > 0 && toCodeCount === totalBindings;
+            return (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-slate-800 bg-[#090D14]">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Languages className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-slate-200">
+                      {tr(
+                        lang,
+                        'Шорткаты независимо от раскладки (--to-code)',
+                        'Layout-independent shortcuts (--to-code)'
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      {tr(
+                        lang,
+                        'Горячие клавиши ($mod+...) срабатывают по физической клавише даже при русской или другой раскладке.',
+                        'Triggers bindsym by physical keycode so $mod+ shortcuts work on Cyrillic and non-Latin layouts.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={allToCode}
+                  data-testid="toggle-to-code-devices"
+                  onClick={() =>
+                    onUpdateSway((prev) => applyLayoutIndependentBindings(prev, !allToCode))
+                  }
+                  className={`shrink-0 inline-flex items-center justify-center gap-2 px-3 min-h-[40px] sm:min-h-[32px] rounded-lg border text-xs font-medium transition-colors ${
+                    allToCode
+                      ? 'bg-sky-400/15 border-sky-400/60 text-sky-300'
+                      : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-600'
+                  }`}
+                >
+                  <span>
+                    {allToCode
+                      ? tr(lang, `Вкл (${toCodeCount}/${totalBindings})`, `On (${toCodeCount}/${totalBindings})`)
+                      : toCodeCount > 0
+                      ? tr(lang, `Частично (${toCodeCount}/${totalBindings})`, `Partial (${toCodeCount}/${totalBindings})`)
+                      : tr(lang, 'Включить для всех', 'Enable for all')}
+                  </span>
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Touchpad & Pointer */}
@@ -1802,22 +1861,32 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
   }
 
   if (section === 'keybindings') {
+    const totalBindings = sway.keybindings.length;
+    const toCodeCount = sway.keybindings.filter((kb) =>
+      hasBindsymFlag(kb.flags, '--to-code')
+    ).length;
+    const allToCode = totalBindings > 0 && toCodeCount === totalBindings;
+
     const filtered = sway.keybindings.filter(
       (kb) =>
         kb.keys.toLowerCase().includes(bindSearch.toLowerCase()) ||
-        kb.command.toLowerCase().includes(bindSearch.toLowerCase())
+        kb.command.toLowerCase().includes(bindSearch.toLowerCase()) ||
+        (kb.flags ?? '').toLowerCase().includes(bindSearch.toLowerCase())
     );
 
     const handleAddBinding = (e: React.FormEvent) => {
       e.preventDefault();
       if (!newBindKeys.trim() || !newBindCmd.trim()) return;
+      const effectiveFlags = allToCode
+        ? toggleBindsymFlag(newBindFlags, '--to-code', true)
+        : newBindFlags.trim() || undefined;
       onUpdateSway((prev) => ({
         ...prev,
         keybindings: [
           ...prev.keybindings,
           {
             id: `bind-${Date.now()}`,
-            ...(newBindFlags ? { flags: newBindFlags } : {}),
+            ...(effectiveFlags ? { flags: effectiveFlags } : {}),
             keys: newBindKeys.trim(),
             command: newBindCmd.trim(),
           },
@@ -1858,7 +1927,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
     ];
 
     return (
-      <div key="section-keybindings" className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key="section-keybindings" className="p-3.5 sm:p-5 space-y-4 sm:space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -1867,8 +1936,8 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
             <p className="text-xs text-slate-400 mt-0.5">
               {tr(
                 lang,
-                `Всего ${sway.keybindings.length} комбинаций. Поддерживаются флаги (--locked, --inhibited) и быстрые рецепты.`,
-                `${sway.keybindings.length} bindings configured. Supports Sway flags (--locked, --inhibited) and inline editing.`
+                `Всего ${sway.keybindings.length} комбинаций. Поддерживаются флаги (--to-code, --locked, --inhibited) и быстрые рецепты.`,
+                `${sway.keybindings.length} bindings configured. Supports Sway flags (--to-code, --locked, --inhibited) and inline editing.`
               )}
             </p>
           </div>
@@ -1877,15 +1946,60 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
             allowEmpty
             compact
             lang={lang}
-            wrapperClassName="w-64"
+            wrapperClassName="w-full sm:w-64"
             ariaLabel={tr(lang, 'Поиск горячих клавиш', 'Search keybindings')}
             placeholder={tr(lang, 'Фильтр по клавише или команде...', 'Filter keys or commands...')}
             value={bindSearch}
-            options={['$mod', 'exec', 'workspace', 'move', 'XF86']}
+            options={['$mod', '--to-code', 'exec', 'workspace', 'move', 'XF86']}
             onCommit={setBindSearch}
             onAutoDetect={() => '$mod'}
             className="px-3 py-1.5 text-xs bg-[#090D14] border border-slate-800 rounded-lg text-slate-100 focus:outline-none focus:border-sky-400"
           />
+        </div>
+
+        {/* Layout-independent shortcuts toggle banner */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-slate-800 bg-[#090D14]">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Languages className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-100">
+                {tr(
+                  lang,
+                  'Выполнение шорткатов независимо от языка раскладки (--to-code)',
+                  'Execute shortcuts regardless of keyboard layout (--to-code)'
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                {tr(
+                  lang,
+                  'Привязывает комбинации к физическим кодам клавиш: Ctrl/Super+буква сработает даже на русской раскладке.',
+                  'Binds shortcuts to physical keycodes so $mod+letter combos keep working in Russian/non-Latin layouts.'
+                )}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allToCode}
+            data-testid="toggle-to-code-keybindings"
+            onClick={() =>
+              onUpdateSway((prev) => applyLayoutIndependentBindings(prev, !allToCode))
+            }
+            className={`shrink-0 inline-flex items-center justify-center gap-2 px-3.5 min-h-[40px] sm:min-h-[32px] rounded-lg border text-xs font-semibold transition-colors ${
+              allToCode
+                ? 'bg-sky-400 text-slate-950 border-sky-400'
+                : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-sky-400/60'
+            }`}
+          >
+            <span>
+              {allToCode
+                ? tr(lang, `Включено (${toCodeCount}/${totalBindings})`, `Enabled (${toCodeCount}/${totalBindings})`)
+                : toCodeCount > 0
+                ? tr(lang, `Включить все (${toCodeCount}/${totalBindings})`, `Enable all (${toCodeCount}/${totalBindings})`)
+                : tr(lang, 'Включить (--to-code)', 'Enable (--to-code)')}
+            </span>
+          </button>
         </div>
 
         {/* Quick recipe chips */}
@@ -1895,11 +2009,14 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               key={rec.keys}
               type="button"
               onClick={() => {
-                setNewBindFlags(rec.flags ?? '');
+                const nextFlags = allToCode
+                  ? toggleBindsymFlag(rec.flags, '--to-code', true) ?? ''
+                  : rec.flags ?? '';
+                setNewBindFlags(nextFlags);
                 setNewBindKeys(rec.keys);
                 setNewBindCmd(rec.command);
               }}
-              className="px-2.5 py-1 text-[11px] font-medium rounded-md border border-slate-800 bg-[#090D14] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition-colors"
+              className="px-2.5 min-h-[36px] sm:min-h-0 py-1 text-[11px] font-medium rounded-md border border-slate-800 bg-[#090D14] text-slate-300 hover:border-sky-400/50 hover:text-sky-300 transition-colors"
             >
               {rec.label}
             </button>
@@ -1919,16 +2036,18 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               compact
               lang={lang}
               value={newBindFlags}
-              placeholder={tr(lang, 'Без флага', 'None')}
+              placeholder={allToCode ? '--to-code' : tr(lang, 'Без флага', 'None')}
               options={[
                 { value: '', label: tr(lang, 'без флага', 'none') },
+                { value: '--to-code', label: tr(lang, 'независимо от раскладки', 'layout-independent') },
+                { value: '--locked --to-code', label: tr(lang, 'блокировка + раскладка', 'locked + any layout') },
                 '--locked',
                 '--inhibited',
                 '--no-repeat',
                 '--release',
               ]}
               onCommit={setNewBindFlags}
-              onAutoDetect={() => ''}
+              onAutoDetect={() => (allToCode ? '--to-code' : '')}
               className={inputClass}
             />
           </div>
@@ -1955,14 +2074,16 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               onCommit={setNewBindKeys}
               onAutoDetect={() => {
                 const s = detectSuggestedBinding(sway, packageAnalysis);
-                setNewBindFlags(s.flags);
+                setNewBindFlags(
+                  allToCode ? toggleBindsymFlag(s.flags, '--to-code', true) ?? '' : s.flags
+                );
                 setNewBindCmd(s.command);
                 return s.keys;
               }}
               className={inputClass}
             />
           </div>
-          <div className="col-span-9 sm:col-span-4">
+          <div className="col-span-12 sm:col-span-4">
             <label htmlFor="new-bind-cmd" className={labelClass}>
               {tr(lang, 'Команда Sway', 'Sway Command')}
             </label>
@@ -1991,10 +2112,10 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               className={inputClass}
             />
           </div>
-          <div className="col-span-3 sm:col-span-2">
+          <div className="col-span-12 sm:col-span-2">
             <button
               type="submit"
-              className="w-full py-2 px-3 inline-flex items-center justify-center gap-1 text-xs font-semibold bg-sky-400 hover:bg-sky-300 text-slate-950 rounded-lg transition-colors"
+              className="w-full min-h-[40px] sm:min-h-0 py-2 px-3 inline-flex items-center justify-center gap-1 text-xs font-semibold bg-sky-400 hover:bg-sky-300 text-slate-950 rounded-lg transition-colors"
             >
               <Plus className="w-3.5 h-3.5" aria-hidden="true" />
               {tr(lang, 'Добавить', 'Add')}
@@ -2009,64 +2130,98 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
               {tr(lang, 'Комбинации не найдены.', 'No matching keybindings.')}
             </div>
           ) : (
-            filtered.map((kb) => (
-              <div
-                key={kb.id}
-                className="px-3 py-2 flex items-center justify-between gap-2 bg-[#090D14] hover:bg-slate-900/60"
-              >
-                <div className="flex items-center gap-2 min-w-0 flex-1">
-                  {kb.flags && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 shrink-0">
-                      {kb.flags}
-                    </span>
-                  )}
-                  <span className="font-mono text-xs text-sky-300 w-36 shrink-0 truncate">
-                    {kb.keys}
-                  </span>
-                  <SmartInput
-                    type="text"
-                    compact
-                    lang={lang}
-                    wrapperClassName="flex-1 min-w-0"
-                    ariaLabel={tr(lang, `Команда для ${kb.keys}`, `Command for ${kb.keys}`)}
-                    placeholder={tr(lang, 'Команда Sway, напр.: exec foot', 'Sway command, e.g. exec foot')}
-                    value={kb.command}
-                    options={[
-                      'exec $term',
-                      'exec $menu',
-                      'kill',
-                      'floating toggle',
-                      'fullscreen',
-                      'reload',
-                      'split toggle',
-                    ]}
-                    onCommit={(command) => {
-                      onUpdateSway((prev) => ({
-                        ...prev,
-                        keybindings: prev.keybindings.map((item) =>
-                          item.id === kb.id ? { ...item, command } : item
-                        ),
-                      }));
-                    }}
-                    onAutoDetect={() => detectBindingCommandFromKeys(kb.keys, sway, packageAnalysis)}
-                    className="bg-transparent font-mono text-xs text-slate-300 focus:text-slate-100 focus:outline-none border-b border-transparent focus:border-sky-400 py-0.5"
-                  />
-                </div>
-                <button
-                  type="button"
-                  aria-label={tr(lang, `Удалить комбинацию ${kb.keys}`, `Delete binding ${kb.keys}`)}
-                  onClick={() =>
-                    onUpdateSway((prev) => ({
-                      ...prev,
-                      keybindings: prev.keybindings.filter((item) => item.id !== kb.id),
-                    }))
-                  }
-                  className="p-1.5 text-slate-400 hover:text-rose-400 rounded transition-colors shrink-0"
+            filtered.map((kb) => {
+              const usesToCode = hasBindsymFlag(kb.flags, '--to-code');
+              const otherFlags = toggleBindsymFlag(kb.flags, '--to-code', false);
+              return (
+                <div
+                  key={kb.id}
+                  className="px-3 py-2.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#090D14] hover:bg-slate-900/60"
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
-              </div>
-            ))
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 flex-1">
+                    {otherFlags && (
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 shrink-0">
+                        {otherFlags}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSway((prev) => ({
+                          ...prev,
+                          keybindings: prev.keybindings.map((item) =>
+                            item.id === kb.id
+                              ? {
+                                  ...item,
+                                  flags: toggleBindsymFlag(item.flags, '--to-code', !usesToCode),
+                                }
+                              : item
+                          ),
+                        }))
+                      }
+                      title={tr(
+                        lang,
+                        'Выполнять независимо от раскладки (--to-code)',
+                        'Execute regardless of layout (--to-code)'
+                      )}
+                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded border transition-colors shrink-0 ${
+                        usesToCode
+                          ? 'bg-sky-500/15 border-sky-400/50 text-sky-300'
+                          : 'bg-transparent border-slate-800 text-slate-500 hover:text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      --to-code
+                    </button>
+                    <span className="font-mono text-xs text-sky-300 sm:w-36 shrink-0 truncate">
+                      {kb.keys}
+                    </span>
+                    <SmartInput
+                      type="text"
+                      compact
+                      lang={lang}
+                      wrapperClassName="w-full sm:w-auto sm:flex-1 min-w-0"
+                      ariaLabel={tr(lang, `Команда для ${kb.keys}`, `Command for ${kb.keys}`)}
+                      placeholder={tr(lang, 'Команда Sway, напр.: exec foot', 'Sway command, e.g. exec foot')}
+                      value={kb.command}
+                      options={[
+                        'exec $term',
+                        'exec $menu',
+                        'kill',
+                        'floating toggle',
+                        'fullscreen',
+                        'reload',
+                        'split toggle',
+                      ]}
+                      onCommit={(command) => {
+                        onUpdateSway((prev) => ({
+                          ...prev,
+                          keybindings: prev.keybindings.map((item) =>
+                            item.id === kb.id ? { ...item, command } : item
+                          ),
+                        }));
+                      }}
+                      onAutoDetect={() => detectBindingCommandFromKeys(kb.keys, sway, packageAnalysis)}
+                      className="bg-transparent font-mono text-xs text-slate-300 focus:text-slate-100 focus:outline-none border-b border-transparent focus:border-sky-400 py-0.5"
+                    />
+                  </div>
+                  <div className="flex justify-end sm:block shrink-0">
+                    <button
+                      type="button"
+                      aria-label={tr(lang, `Удалить комбинацию ${kb.keys}`, `Delete binding ${kb.keys}`)}
+                      onClick={() =>
+                        onUpdateSway((prev) => ({
+                          ...prev,
+                          keybindings: prev.keybindings.filter((item) => item.id !== kb.id),
+                        }))
+                      }
+                      className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-1.5 inline-flex items-center justify-center text-slate-400 hover:text-rose-400 rounded transition-colors shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -2115,7 +2270,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
     const activeZoneList = waybar[activeZoneKey];
 
     return (
-      <div key="section-panel" className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key="section-panel" className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -2982,7 +3137,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
             {waybarSubTab === 'style' && (
               <div key="waybar-style" className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="w-60">
+                  <div className="w-full sm:w-60">
                     <SmartInput
                       id="wb-bar-mode"
                       type="text"
@@ -3466,7 +3621,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
   ];
 
   return (
-    <div key="section-rules" className="p-5 space-y-6 overflow-y-auto h-full">
+    <div key="section-rules" className="p-3.5 sm:p-5 space-y-6 overflow-y-auto h-full">
       <div>
         <h2 className="text-base font-semibold text-slate-100">
           {tr(lang, 'Правила окон и автозапуск', 'Window Rules & Autostart')}
@@ -3659,7 +3814,7 @@ export const VisualConfigurator: React.FC<VisualConfiguratorProps> = ({
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
-          <div className="flex-1 min-w-[200px]">
+          <div className="flex-1 w-full sm:w-auto min-w-0 sm:min-w-[200px]">
             <label htmlFor="exec-cmd" className={labelClass}>
               {tr(lang, 'Команда', 'Command')}
             </label>

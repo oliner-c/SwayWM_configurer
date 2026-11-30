@@ -7,10 +7,16 @@ import {
   generateFootIni,
   generateFuzzelIni,
   generateGtkSettingsIni,
+  generateKittyConf,
   generateMakoConfig,
+  generateNvimInitLua,
+  generateSattyToml,
   generateSwaylockConfig,
+  generateSwayncConfigJson,
+  generateSwayncStyleCss,
   generateWofiConfig,
   generateWofiCss,
+  generateYaziThemeToml,
   SystemPalette,
 } from '../ecosystem/ecosystemEngine';
 import { AppConfigSectionId, PackageAnalysisResult } from '../packages/packageAnalyzer';
@@ -49,6 +55,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
   lang = 'ru',
 }) => {
   const [wofiTab, setWofiTab] = useState<'style' | 'config'>('style');
+  const [swayncTab, setSwayncTab] = useState<'style' | 'config'>('style');
   const [copiedAppConfig, setCopiedAppConfig] = useState(false);
 
   const copyConfigText = async (text: string) => {
@@ -138,21 +145,27 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
     </div>
   );
 
-  if (section === 'app-alacritty' || section === 'app-foot') {
-    const isAlacritty = section === 'app-alacritty';
-    const targetTerm = isAlacritty ? 'alacritty' : 'foot';
+  if (section === 'app-alacritty' || section === 'app-foot' || section === 'app-kitty') {
+    const targetTerm: 'alacritty' | 'foot' | 'kitty' =
+      section === 'app-alacritty' ? 'alacritty' : section === 'app-kitty' ? 'kitty' : 'foot';
+    const isAlacritty = targetTerm === 'alacritty';
+    const isKitty = targetTerm === 'kitty';
     const isPrimaryInSway = sway.variables.term.trim().toLowerCase() === targetTerm;
     const generated = isAlacritty
       ? generateAlacrittyToml(palette, ecosystem)
+      : isKitty
+      ? generateKittyConf(palette, ecosystem)
       : generateFootIni(palette, ecosystem);
 
     return (
-      <div key={section} className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
               {isAlacritty
                 ? tr(lang, 'Alacritty — терминал', 'Alacritty Terminal')
+                : isKitty
+                ? tr(lang, 'Kitty — GPU-терминал', 'Kitty GPU Terminal')
                 : tr(lang, 'Foot — Wayland-терминал', 'Foot Wayland Terminal')}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -320,7 +333,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
               options={[
                 { value: 'On', label: tr(lang, 'включено', 'enabled') },
                 { value: 'Off', label: tr(lang, 'статичный', 'static') },
-                ...(isAlacritty
+                ...(targetTerm !== 'foot'
                   ? [{ value: 'Always', label: tr(lang, 'всегда', 'always') }]
                   : []),
               ]}
@@ -360,7 +373,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
             />
           </div>
 
-          {isAlacritty && (
+          {(isAlacritty || isKitty) && (
             <div>
               <label htmlFor="app-term-decorations" className={labelClass}>
                 {tr(lang, 'Системные рамки (decorations)', 'Window Decorations')}
@@ -390,8 +403,12 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
         </div>
 
         {renderConfigOutput(
-          isAlacritty ? '~/.config/alacritty/alacritty.toml' : '~/.config/foot/foot.ini',
-          isAlacritty ? 'alacritty.toml' : 'foot.ini',
+          isAlacritty
+            ? '~/.config/alacritty/alacritty.toml'
+            : isKitty
+            ? '~/.config/kitty/kitty.conf'
+            : '~/.config/foot/foot.ini',
+          isAlacritty ? 'alacritty.toml' : isKitty ? 'kitty.conf' : 'foot.ini',
           generated
         )}
       </div>
@@ -419,7 +436,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
       : 'fuzzel.ini';
 
     return (
-      <div key={section} className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -733,7 +750,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
     const generated = generateMakoConfig(palette, ecosystem);
 
     return (
-      <div key={section} className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -934,7 +951,7 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
   if (section === 'app-swaylock') {
     const generated = generateSwaylockConfig(palette, ecosystem);
     return (
-      <div key={section} className="p-5 space-y-5 overflow-y-auto h-full">
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
@@ -1101,10 +1118,795 @@ export const AppConfigSection: React.FC<AppConfigSectionProps> = ({
     );
   }
 
+  if (section === 'app-swaync') {
+    const hasSwayncExec = sway.autostart.some((a) => a.command.includes('swaync'));
+    const isPrimaryNotify = ecosystem.notifyApp === 'swaync';
+    const generated =
+      swayncTab === 'style'
+        ? generateSwayncStyleCss(palette, ecosystem)
+        : generateSwayncConfigJson(ecosystem);
+    const pathHint =
+      swayncTab === 'style' ? '~/.config/swaync/style.css' : '~/.config/swaync/config.json';
+    const downloadName = swayncTab === 'style' ? 'swaync-style.css' : 'swaync-config.json';
+
+    return (
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">
+              {tr(lang, 'SwayNC — центр уведомлений', 'SwayNC Notification Center')}
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {tr(
+                lang,
+                'Позиция панели уведомлений, ширина карточек, таймаут и стили CSS под тему Sway + Waybar.',
+                'Panel anchor, card widths, timeout, and CSS styles synced with Sway + Waybar.'
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onUpdateEcosystem((prev) => ({ ...prev, notifyApp: 'swaync' }));
+              if (!hasSwayncExec) {
+                onUpdateSway((prev) => ({
+                  ...prev,
+                  autostart: [
+                    ...prev.autostart,
+                    { id: `exec-swaync-${Date.now()}`, always: false, command: 'swaync' },
+                  ],
+                }));
+              }
+            }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+              isPrimaryNotify && hasSwayncExec
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                : 'border-sky-400/50 bg-sky-400/15 text-sky-300 hover:bg-sky-400/25'
+            }`}
+          >
+            {isPrimaryNotify && hasSwayncExec
+              ? tr(lang, 'Основной демон (exec swaync)', 'Active notifier (exec swaync)')
+              : tr(lang, 'Сделать основным + exec swaync', 'Set active + exec swaync')}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="app-swaync-posx" className={labelClass}>
+              {tr(lang, 'Горизонталь (positionX)', 'Horizontal Anchor (positionX)')}
+            </label>
+            <SmartInput
+              id="app-swaync-posx"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.swayncPositionX ?? 'right'}
+              placeholder="right"
+              options={[
+                { value: 'right', label: tr(lang, 'справа', 'right') },
+                { value: 'left', label: tr(lang, 'слева', 'left') },
+                { value: 'center', label: tr(lang, 'по центру', 'center') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  swayncPositionX: (raw.trim() || 'right') as EcosystemSettings['swayncPositionX'],
+                }))
+              }
+              onAutoDetect={() => 'right'}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-swaync-posy" className={labelClass}>
+              {tr(lang, 'Вертикаль (positionY)', 'Vertical Anchor (positionY)')}
+            </label>
+            <SmartInput
+              id="app-swaync-posy"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.swayncPositionY ?? 'top'}
+              placeholder="top"
+              options={[
+                { value: 'top', label: tr(lang, 'сверху', 'top') },
+                { value: 'bottom', label: tr(lang, 'снизу', 'bottom') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  swayncPositionY: (raw.trim() || 'top') as EcosystemSettings['swayncPositionY'],
+                }))
+              }
+              onAutoDetect={() => 'top'}
+              className={inputClass}
+            />
+          </div>
+
+          {colorModeControl}
+
+          <div>
+            <label htmlFor="app-swaync-cc-width" className={labelClass}>
+              {tr(lang, 'Ширина центра (px)', 'Control Center Width (px)')}
+            </label>
+            <SmartInput
+              id="app-swaync-cc-width"
+              type="number"
+              min={280}
+              max={640}
+              step={10}
+              compact
+              lang={lang}
+              value={ecosystem.swayncControlCenterWidth ?? 420}
+              placeholder="420"
+              options={['360', '400', '420', '480', '540']}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  swayncControlCenterWidth: Math.max(280, Number(raw) || 420),
+                }))
+              }
+              onAutoDetect={() => 420}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-swaync-notif-width" className={labelClass}>
+              {tr(lang, 'Ширина всплытия (px)', 'Notification Width (px)')}
+            </label>
+            <SmartInput
+              id="app-swaync-notif-width"
+              type="number"
+              min={240}
+              max={600}
+              step={10}
+              compact
+              lang={lang}
+              value={ecosystem.swayncNotificationWidth ?? 380}
+              placeholder="380"
+              options={['320', '360', '380', '420', '480']}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  swayncNotificationWidth: Math.max(240, Number(raw) || 380),
+                }))
+              }
+              onAutoDetect={() => 380}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-swaync-timeout" className={labelClass}>
+              {tr(lang, 'Таймаут скрытия (мс)', 'Timeout (ms)')}
+            </label>
+            <SmartInput
+              id="app-swaync-timeout"
+              type="number"
+              min={1000}
+              max={30000}
+              step={500}
+              compact
+              lang={lang}
+              value={ecosystem.makoTimeout ?? 5000}
+              placeholder="5000"
+              options={[
+                { value: '3000', label: '3s' },
+                { value: '5000', label: '5s' },
+                { value: '8000', label: '8s' },
+                { value: '10000', label: '10s' },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  makoTimeout: Math.max(1000, Number(raw) || 5000),
+                }))
+              }
+              onAutoDetect={() => 5000}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="app-swaync-radius" className="block text-xs font-medium text-slate-300">
+              {tr(lang, 'Скругление (px)', 'Corner Radius (px)')}
+            </label>
+            <SmartInput
+              id="app-swaync-radius"
+              type="number"
+              min={0}
+              max={24}
+              compact
+              lang={lang}
+              value={ecosystem.uiCornerRadius}
+              placeholder="12"
+              options={['0', '4', '8', '12', '16', '20']}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  uiCornerRadius: Math.max(0, Number(raw) || 0),
+                }))
+              }
+              onAutoDetect={() => 12}
+              className={inputClass}
+            />
+            <input
+              aria-label={tr(lang, 'Ползунок скругления SwayNC', 'SwayNC corner radius slider')}
+              type="range"
+              min={0}
+              max={24}
+              value={ecosystem.uiCornerRadius}
+              onChange={(e) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  uiCornerRadius: Number(e.target.value),
+                }))
+              }
+              className="w-full accent-sky-400"
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-[#090D14] border border-slate-800 rounded-lg w-fit">
+          <button
+            type="button"
+            onClick={() => setSwayncTab('style')}
+            className={`px-3 py-1 text-xs rounded transition-colors ${
+              swayncTab === 'style'
+                ? 'bg-slate-800 text-sky-300 font-medium'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            swaync/style.css
+          </button>
+          <button
+            type="button"
+            onClick={() => setSwayncTab('config')}
+            className={`px-3 py-1 text-xs rounded transition-colors ${
+              swayncTab === 'config'
+                ? 'bg-slate-800 text-sky-300 font-medium'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            swaync/config.json
+          </button>
+        </div>
+
+        {renderConfigOutput(pathHint, downloadName, generated)}
+      </div>
+    );
+  }
+
+  if (section === 'app-satty') {
+    const generated = generateSattyToml(palette, ecosystem);
+    return (
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">
+              {tr(lang, 'Satty — редактор и аннотация скриншотов', 'Satty Screenshot Annotator')}
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {tr(
+                lang,
+                'Начальный инструмент, скругление, палитра маркеров из темы и шаблон сохранения PNG.',
+                'Initial tool, corner roundness, theme-matched color palette, and PNG output template.'
+              )}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 bg-[#090D14] text-xs text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ecosystem.includeSatty ?? true}
+              onChange={(e) =>
+                onUpdateEcosystem((prev) => ({ ...prev, includeSatty: e.target.checked }))
+              }
+              className="accent-sky-400"
+            />
+            <span>{tr(lang, 'Включать в экспорт', 'Include in export')}</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="app-satty-tool" className={labelClass}>
+              {tr(lang, 'Начальный инструмент (initial-tool)', 'Initial Tool')}
+            </label>
+            <SmartInput
+              id="app-satty-tool"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.sattyInitialTool ?? 'brush'}
+              placeholder="brush"
+              options={[
+                { value: 'brush', label: tr(lang, 'кисть', 'brush') },
+                { value: 'arrow', label: tr(lang, 'стрелка', 'arrow') },
+                { value: 'rectangle', label: tr(lang, 'рамка', 'rectangle') },
+                { value: 'highlight', label: tr(lang, 'маркер', 'highlight') },
+                { value: 'crop', label: tr(lang, 'обрезка', 'crop') },
+                { value: 'text', label: tr(lang, 'текст', 'text') },
+                { value: 'line', label: tr(lang, 'линия', 'line') },
+                { value: 'blur', label: tr(lang, 'размытие', 'blur') },
+                { value: 'marker', label: tr(lang, 'нумерация', 'marker') },
+                { value: 'pointer', label: tr(lang, 'курсор', 'pointer') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  sattyInitialTool: (raw.trim() || 'brush') as EcosystemSettings['sattyInitialTool'],
+                }))
+              }
+              onAutoDetect={() => 'brush'}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="app-satty-roundness" className="block text-xs font-medium text-slate-300">
+              {tr(lang, 'Скругление углов (px)', 'Corner Roundness (px)')}
+            </label>
+            <SmartInput
+              id="app-satty-roundness"
+              type="number"
+              min={0}
+              max={24}
+              compact
+              lang={lang}
+              value={ecosystem.sattyCornerRoundness ?? 10}
+              placeholder="10"
+              options={['0', '6', '10', '12', '16']}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  sattyCornerRoundness: Math.max(0, Number(raw) || 0),
+                }))
+              }
+              onAutoDetect={() => 10}
+              className={inputClass}
+            />
+            <input
+              aria-label={tr(lang, 'Ползунок скругления Satty', 'Satty corner roundness slider')}
+              type="range"
+              min={0}
+              max={24}
+              value={ecosystem.sattyCornerRoundness ?? 10}
+              onChange={(e) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  sattyCornerRoundness: Number(e.target.value),
+                }))
+              }
+              className="w-full accent-sky-400"
+            />
+          </div>
+
+          {colorModeControl}
+
+          <div className="sm:col-span-2">
+            <label htmlFor="app-satty-output" className={labelClass}>
+              {tr(lang, 'Шаблон пути сохранения (output-filename)', 'Output Filename Template')}
+            </label>
+            <SmartInput
+              id="app-satty-output"
+              type="text"
+              lang={lang}
+              value={ecosystem.sattyOutputFilename ?? ''}
+              placeholder="~/Pictures/satty-%Y-%m-%d_%H:%M:%S.png"
+              options={[
+                '~/Pictures/satty-%Y-%m-%d_%H:%M:%S.png',
+                '~/Pictures/Screenshots/shot-%Y%m%d-%H%M%S.png',
+                '/tmp/screenshot-%H%M%S.png',
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  sattyOutputFilename: raw,
+                }))
+              }
+              onAutoDetect={() => '~/Pictures/satty-%Y-%m-%d_%H:%M:%S.png'}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="flex flex-col justify-end gap-2 pb-1 sm:col-span-3">
+            <div className="flex flex-wrap gap-4">
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ecosystem.sattyFullscreen ?? false}
+                  onChange={(e) =>
+                    onUpdateEcosystem((prev) => ({ ...prev, sattyFullscreen: e.target.checked }))
+                  }
+                  className="accent-sky-400"
+                />
+                <span>{tr(lang, 'На весь экран (fullscreen)', 'Start fullscreen')}</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ecosystem.sattyEarlyExit ?? true}
+                  onChange={(e) =>
+                    onUpdateEcosystem((prev) => ({ ...prev, sattyEarlyExit: e.target.checked }))
+                  }
+                  className="accent-sky-400"
+                />
+                <span>{tr(lang, 'Закрывать после копирования (early-exit)', 'Early exit after save/copy')}</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={ecosystem.sattyDisableNotifications ?? false}
+                  onChange={(e) =>
+                    onUpdateEcosystem((prev) => ({
+                      ...prev,
+                      sattyDisableNotifications: e.target.checked,
+                    }))
+                  }
+                  className="accent-sky-400"
+                />
+                <span>{tr(lang, 'Без уведомлений (disable-notifications)', 'Disable notifications')}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {renderConfigOutput('~/.config/satty/config.toml', 'satty-config.toml', generated)}
+      </div>
+    );
+  }
+
+  if (section === 'app-yazi') {
+    const generated = generateYaziThemeToml(palette, ecosystem);
+    return (
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">
+              {tr(lang, 'Yazi — консольный файловый менеджер', 'Yazi Terminal File Manager')}
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {tr(
+                lang,
+                'Цветовая схема вкладок, выделений и рамок Yazi, синхронизированная с палитрой Sway + Waybar.',
+                'Tabs, selection markers, and border palette synced with Sway + Waybar.'
+              )}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 bg-[#090D14] text-xs text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ecosystem.includeYazi ?? true}
+              onChange={(e) =>
+                onUpdateEcosystem((prev) => ({ ...prev, includeYazi: e.target.checked }))
+              }
+              className="accent-sky-400"
+            />
+            <span>{tr(lang, 'Включать в экспорт', 'Include in export')}</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="app-yazi-sort" className={labelClass}>
+              {tr(lang, 'Сортировка файлов (sort_by)', 'Sort Order (sort_by)')}
+            </label>
+            <SmartInput
+              id="app-yazi-sort"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.yaziSortBy ?? 'natural'}
+              placeholder="natural"
+              options={[
+                { value: 'natural', label: tr(lang, 'естественная', 'natural') },
+                { value: 'alphabetical', label: tr(lang, 'по алфавиту', 'alphabetical') },
+                { value: 'modified', label: tr(lang, 'по дате изменения', 'modified') },
+                { value: 'size', label: tr(lang, 'по размеру', 'size') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  yaziSortBy: (raw.trim() || 'natural') as EcosystemSettings['yaziSortBy'],
+                }))
+              }
+              onAutoDetect={() => 'natural'}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-yazi-border" className={labelClass}>
+              {tr(lang, 'Стиль рамок (border_type)', 'Border Style (border_type)')}
+            </label>
+            <SmartInput
+              id="app-yazi-border"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.yaziBorderType ?? 'rounded'}
+              placeholder="rounded"
+              options={[
+                { value: 'rounded', label: tr(lang, 'скруглённые', 'rounded') },
+                { value: 'plain', label: tr(lang, 'обычные', 'plain') },
+                { value: 'double', label: tr(lang, 'двойные', 'double') },
+                { value: 'thick', label: tr(lang, 'толстые', 'thick') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  yaziBorderType: (raw.trim() || 'rounded') as EcosystemSettings['yaziBorderType'],
+                }))
+              }
+              onAutoDetect={() => 'rounded'}
+              className={inputClass}
+            />
+          </div>
+
+          {colorModeControl}
+
+          <div className="flex items-end pb-1 sm:col-span-3">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.yaziShowHidden ?? false}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, yaziShowHidden: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>
+                {tr(
+                  lang,
+                  'Показывать скрытые файлы по умолчанию (show_hidden)',
+                  'Show hidden dotfiles by default (show_hidden)'
+                )}
+              </span>
+            </label>
+          </div>
+        </div>
+
+        {renderConfigOutput('~/.config/yazi/theme.toml', 'yazi-theme.toml', generated)}
+      </div>
+    );
+  }
+
+  if (section === 'app-nvim') {
+    const generated = generateNvimInitLua(palette, ecosystem);
+    return (
+      <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100">
+              {tr(lang, 'NeoVim — текстовый редактор', 'NeoVim Text Editor')}
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {tr(
+                lang,
+                'Нативный init.lua: leader-клавиша, табуляция, нумерация строк, буфер Wayland и цветовая палитра Sway + Waybar.',
+                'Native init.lua: leader key, indentation, line numbers, Wayland clipboard, and Sway + Waybar highlight theme.'
+              )}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 bg-[#090D14] text-xs text-slate-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={ecosystem.includeNvim ?? true}
+              onChange={(e) =>
+                onUpdateEcosystem((prev) => ({ ...prev, includeNvim: e.target.checked }))
+              }
+              className="accent-sky-400"
+            />
+            <span>{tr(lang, 'Включать в экспорт', 'Include in export')}</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="app-nvim-leader" className={labelClass}>
+              {tr(lang, 'Клавиша Leader (mapleader)', 'Leader Key (mapleader)')}
+            </label>
+            <SmartInput
+              id="app-nvim-leader"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.nvimLeader === ' ' || !ecosystem.nvimLeader ? 'Space' : ecosystem.nvimLeader}
+              placeholder="Space"
+              options={[
+                { value: 'Space', label: tr(lang, 'Пробел (Space)', 'Space') },
+                { value: ',', label: tr(lang, 'Запятая (,)', 'Comma (,)') },
+                { value: '\\', label: tr(lang, 'Обратный слэш (\\)', 'Backslash (\\)') },
+              ]}
+              onCommit={(raw) => {
+                const t = raw.trim().toLowerCase();
+                const v = t === ',' ? ',' : t === '\\' ? '\\' : ' ';
+                onUpdateEcosystem((prev) => ({ ...prev, nvimLeader: v }));
+              }}
+              onAutoDetect={() => 'Space'}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-nvim-tab" className={labelClass}>
+              {tr(lang, 'Ширина табуляции (shiftwidth)', 'Tab Width (shiftwidth)')}
+            </label>
+            <SmartInput
+              id="app-nvim-tab"
+              type="number"
+              min={2}
+              max={8}
+              step={2}
+              compact
+              lang={lang}
+              value={ecosystem.nvimTabWidth ?? 2}
+              placeholder="2"
+              options={['2', '4', '8']}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  nvimTabWidth: Math.min(8, Math.max(2, Number(raw) || 2)),
+                }))
+              }
+              onAutoDetect={() => 2}
+              className={inputClass}
+            />
+          </div>
+
+          {colorModeControl}
+
+          <div>
+            <label htmlFor="app-nvim-signcol" className={labelClass}>
+              {tr(lang, 'Колонка знаков (signcolumn)', 'Sign Column (signcolumn)')}
+            </label>
+            <SmartInput
+              id="app-nvim-signcol"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.nvimSignColumn ?? 'yes'}
+              placeholder="yes"
+              options={[
+                { value: 'yes', label: tr(lang, 'всегда (yes)', 'always (yes)') },
+                { value: 'auto', label: tr(lang, 'авто (auto)', 'auto') },
+                { value: 'no', label: tr(lang, 'скрыта (no)', 'hidden (no)') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  nvimSignColumn: (raw.trim() || 'yes') as EcosystemSettings['nvimSignColumn'],
+                }))
+              }
+              onAutoDetect={() => 'yes'}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-nvim-clipboard" className={labelClass}>
+              {tr(lang, 'Буфер обмена (clipboard)', 'System Clipboard')}
+            </label>
+            <SmartInput
+              id="app-nvim-clipboard"
+              type="text"
+              compact
+              lang={lang}
+              value={ecosystem.nvimClipboard ?? 'unnamedplus'}
+              placeholder="unnamedplus"
+              options={[
+                { value: 'unnamedplus', label: tr(lang, 'wl-clipboard (unnamedplus)', 'Wayland (unnamedplus)') },
+                { value: 'unnamed', label: 'unnamed' },
+                { value: 'none', label: tr(lang, 'отключён', 'disabled') },
+              ]}
+              onCommit={(raw) =>
+                onUpdateEcosystem((prev) => ({
+                  ...prev,
+                  nvimClipboard: (raw.trim() || 'unnamedplus') as EcosystemSettings['nvimClipboard'],
+                }))
+              }
+              onAutoDetect={() => 'unnamedplus'}
+              className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="app-nvim-mouse" className={labelClass}>
+              {tr(lang, 'Поддержка мыши (mouse)', 'Mouse Support (mouse)')}
+            </label>
+            <SmartInput
+              id="app-nvim-mouse"
+              type="text"
+              allowEmpty
+              compact
+              lang={lang}
+              value={ecosystem.nvimMouse ?? 'a'}
+              placeholder="a"
+              options={[
+                { value: 'a', label: tr(lang, 'все режимы (a)', 'all modes (a)') },
+                { value: 'nv', label: tr(lang, 'normal + visual (nv)', 'normal + visual (nv)') },
+                { value: '', label: tr(lang, 'отключена', 'disabled') },
+              ]}
+              onCommit={(raw) => {
+                const trimmed = raw.trim();
+                const val = trimmed === 'nv' ? 'nv' : trimmed === '' ? '' : 'a';
+                onUpdateEcosystem((prev) => ({ ...prev, nvimMouse: val }));
+              }}
+              onAutoDetect={() => 'a'}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="sm:col-span-3 flex flex-wrap gap-x-5 gap-y-2.5 pt-1">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.nvimExpandTab ?? true}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, nvimExpandTab: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>{tr(lang, 'Пробелы вместо Tab (expandtab)', 'Spaces instead of Tab (expandtab)')}</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.nvimRelativeNumber ?? true}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, nvimRelativeNumber: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>{tr(lang, 'Относительные номера (relativenumber)', 'Relative line numbers')}</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.nvimCursorLine ?? true}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, nvimCursorLine: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>{tr(lang, 'Подсветка текущей строки (cursorline)', 'Highlight active line (cursorline)')}</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.nvimWrap ?? false}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, nvimWrap: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>{tr(lang, 'Перенос длинных строк (wrap)', 'Soft line wrap')}</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ecosystem.nvimTransparent ?? true}
+                onChange={(e) =>
+                  onUpdateEcosystem((prev) => ({ ...prev, nvimTransparent: e.target.checked }))
+                }
+                className="accent-sky-400"
+              />
+              <span>{tr(lang, 'Прозрачный фон под терминал (Normal NONE)', 'Transparent background (Normal NONE)')}</span>
+            </label>
+          </div>
+        </div>
+
+        {renderConfigOutput('~/.config/nvim/init.lua', 'init.lua', generated)}
+      </div>
+    );
+  }
+
   // section === 'app-gtk'
   const generatedGtk = generateGtkSettingsIni(palette, ecosystem);
   return (
-    <div key={section} className="p-5 space-y-5 overflow-y-auto h-full">
+    <div key={section} className="p-3.5 sm:p-5 space-y-5 overflow-y-auto h-full">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-100">
